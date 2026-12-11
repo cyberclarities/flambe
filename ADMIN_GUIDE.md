@@ -11,7 +11,7 @@ The [User Guide](USER_GUIDE.md) covers the screens, priority and triage. This gu
 
 1. [Architecture](#1-architecture)
 2. [Installation](#2-installation)
-3. [First Start and the First Admin](#3-first-start-and-the-first-admin)
+3. [First Start and the First Admin](#3-first-start-and-the-first-admin) (including a lost admin password)
 4. [Users and Roles](#4-users-and-roles)
 5. [Apps](#5-apps)
 6. [API Tokens](#6-api-tokens)
@@ -128,13 +128,53 @@ docker compose ps
 
 ## 3. First Start and the First Admin
 
-Flambe has no default account. Create the first admin from the command line:
+Flambe has no default account and no default password. Every admin password is set from the command line, in the Flambe folder, with the stack running (`docker compose up -d`).
+
+### 3.1 Create the first admin
 
 ```bash
 docker compose exec web flambe-admin create-user ted --role admin --email ted@example.org
 ```
 
-It prints a temporary password, once. Sign in at `FLAMBE_BASE_URL`. Flambe requires an authenticator app before anything else opens; scan the QR code, enter the code, and you're in. Change the temporary password on **Your account**.
+It asks for a password. Type one of at least 14 characters, or leave it blank and Flambe generates one and prints it once. From a script, pipe it in with `--password-stdin` instead.
+
+Sign in at `FLAMBE_BASE_URL`. Flambe requires an authenticator app before anything else opens; scan the QR code, enter the code, and you're in. If Flambe generated the password, change it on **Your account**.
+
+### 3.2 Lost the admin password
+
+This includes a temporary password from a deleted note or file, such as `FIRST-SIGN-IN.txt`.
+
+```bash
+docker compose exec web flambe-admin reset-password ted
+```
+
+It prints a new temporary password, once, and clears any lockout. The old password stops working. Sign in and change it on **Your account**.
+
+Resetting a password does not end sessions already signed in as that user ([§13](#13-known-limitations-in-020), M7). If the reset is because the password may be known to someone else, end them too:
+
+```bash
+docker compose exec postgres psql -U flambe_owner -d flambe \
+  -c "DELETE FROM web_session WHERE user_id = (SELECT id FROM user_account WHERE username = 'ted')"
+```
+
+### 3.3 Lost the authenticator too
+
+```bash
+docker compose exec web flambe-admin reset-mfa ted
+```
+
+The next sign-in asks for a new authenticator, as on first sign-in.
+
+### 3.4 Not sure of the username
+
+```bash
+docker compose exec postgres psql -U flambe_owner -d flambe \
+  -c "SELECT username, role, is_active FROM user_account ORDER BY username"
+```
+
+An account with `is_active` false was disabled; a password reset alone won't let it in.
+
+These commands need shell access to the Docker host, and that is the point: whoever can run them can become any user. Keep that access to the people who already hold the database passwords, and look for `password.reset` and `mfa.reset` in the audit log ([§11](#11-the-audit-log)).
 
 Then load the feeds now, rather than waiting for the worker's first pass:
 
