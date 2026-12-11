@@ -36,7 +36,7 @@ This matters beyond Flambe. Cairn's manifest comes from the same tool and versio
 
 ## 3. How this inventory was built
 
-1. **Source:** the 94 files in the 0.2.0 working tree, excluding `.env`, `.git/` and `.github/`. The CI workflow is missing from the current checkout on the build host; see §10.
+1. **Source:** the 96 files in the 0.2.0 working tree, excluding `.env`, `.git/` and `.github/`. The CI workflow is missing from the current checkout on the build host; see §10.
 2. **Python packages:** `requirements.lock`, the exact pins the Dockerfile installs (`pip install -r requirements.lock`, then Flambe itself with `--no-deps`). Licenses were read from each package's installed metadata at the pinned version.
 3. **Vulnerabilities:** `pip-audit` 2.10.1 against all 40 pins, exactly as locked, on 2026-12-11. Source: the PyPI Advisory Database. Result in §9.
 4. **Tests:** the full suite (122 tests) passed on 2026-12-11 on Python 3.13 with PostgreSQL 16. The same suite passed inside the Python 3.12 Alpine test image earlier the same day, before the parser fix.

@@ -4,6 +4,8 @@ Flambe reads the SBOMs for our applications and tells us which ones carry a vuln
 
 This is **Phase 1** of the design: SPDX ingest by API, CLI and web upload, per-app SBOM versioning, OSV and CISA KEV matching, automatic priority from KEV, EPSS and CVSS on every upload, the Queue, App and Package search screens, and local accounts with required MFA. Phases 2 through 4 (NVD scores for advisories with no CVSS vector, SolarWinds Service Desk email, the Skerry risks API, outdated-version checks, Entra ID SSO) are listed at the end with what's already in place for them.
 
+**Guides:** [User Guide](USER_GUIDE.md) for everyone who signs in · [Administrator Guide](ADMIN_GUIDE.md) for whoever runs it · [UPDATING.md](UPDATING.md) · [SBOM.md](SBOM.md)
+
 ## How it fits together
 
 ```
