@@ -1,0 +1,46 @@
+## Flambe behind Stile, the shared Nginx proxy (~/source/stile), instead of its
+## own Caddy.
+##
+## Turned on from .env, not by hand:
+##
+##   COMPOSE_FILE=docker-compose.yml:docker-compose.nginx.yml
+##
+## With that line set, every plain `docker compose ...` (and update.sh) reads
+## both files. This one:
+##   - parks the caddy service behind a profile, so it is no longer started.
+##     `docker compose --profile caddy up -d` still runs it, if you need it.
+##   - joins web to the proxy's network as "flambe-web", which is what
+##     FLAMBE_UPSTREAM in stile/.env points at.
+##
+## Stile needs Flambe added once, from its own folder:
+##
+##   cd ~/source/stile && ./add-service.sh flambe 4443 8000
+##
+## then, in stile/.env, set FLAMBE_SERVER_NAME to SERVER_NAME here and raise
+## FLAMBE_MAX_BODY to 50m (add-service.sh writes 10m; it has to be at or above
+## FLAMBE_MAX_SBOM_MB here, or large vendor SBOMs fail at the proxy with a 413).
+## Start Stile first; it owns the network this file joins.
+##
+## Switching an existing install from Caddy: stop Caddy before Stile starts, or
+## it is still holding port 4443.
+##
+##   docker compose rm -sf caddy
+##
+## Back to Caddy: comment out COMPOSE_FILE in .env, then `docker compose up -d`.
+
+services:
+
+  caddy:
+    profiles: ["caddy"]
+
+  web:
+    networks:
+      backend:
+      frontend:
+      stile_net:
+        aliases: [flambe-web]
+
+networks:
+  stile_net:
+    external: true
+    name: ${STILE_NETWORK:-stile_net}

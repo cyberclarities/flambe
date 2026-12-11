@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import findings_table %}
+{% block main %}
+<div class="head">
+  <h1>Queue</h1>
+  <p class="muted">{{ total }} finding{{ '' if total == 1 else 's' }}{% if kev_count %}, <strong>{{ kev_count }} on CISA KEV</strong>{% endif %}. Sorted by priority, then KEV due date, then age.</p>
+</div>
+<form class="filters" method="get" action="/">
+  <label>App <select name="app"><option value="">All apps</option>{% for a in apps %}<option value="{{ a.slug }}" {% if f.app == a.slug %}selected{% endif %}>{{ a.name }}</option>{% endfor %}</select></label>
+  <label>Owner <input name="owner" value="{{ f.owner or '' }}" size="12"></label>
+  <label>Priority <select name="min_priority">
+    <option value="">Any</option>
+    {% for n in [1,2,3,4] %}<option value="{{ n }}" {% if f.min_priority == n %}selected{% endif %}>P{{ n }}{% if n > 1 %} and above{% endif %}</option>{% endfor %}
+  </select></label>
+  <label>Status <select name="status">
+    {% for s in ['open','risk_accepted','false_positive','closed','all'] %}<option value="{{ s }}" {% if f.status == s %}selected{% endif %}>{{ s.replace('_',' ') }}</option>{% endfor %}
+  </select></label>
+  <label class="check"><input type="checkbox" name="kev" value="1" {% if kev_only %}checked{% endif %}> KEV only</label>
+  <label>Text <input name="q" value="{{ f.q or '' }}" size="14"></label>
+  <button>Filter</button>
+  <a class="button secondary" href="/api/v1/findings?format=csv&status={{ f.status }}{% if f.app %}&app={{ f.app }}{% endif %}{% if kev_only %}&kev=true{% endif %}{% if f.min_priority %}&min_priority=P{{ f.min_priority }}{% endif %}">CSV</a>
+</form>
+{{ findings_table(rows) }}
+{% if pages > 1 %}
+<nav class="pager">
+  {% if page > 1 %}<a href="?{{ qs }}&page={{ page - 1 }}">Previous</a>{% endif %}
+  Page {{ page }} of {{ pages }}
+  {% if page < pages %}<a href="?{{ qs }}&page={{ page + 1 }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

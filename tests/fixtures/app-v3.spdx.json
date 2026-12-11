@@ -1,0 +1,30 @@
+{
+  "@context": "https://spdx.org/rdf/3.0.1/spdx-context.jsonld",
+  "@graph": [
+    {"type": "CreationInfo", "@id": "_:ci", "specVersion": "3.0.1", "created": "2026-12-09T22:30:00Z",
+     "createdBy": ["urn:example:org"], "createdUsing": ["urn:example:tool"]},
+    {"type": "Organization", "spdxId": "urn:example:org", "creationInfo": "_:ci", "name": "Example Org"},
+    {"type": "Tool", "spdxId": "urn:example:tool", "creationInfo": "_:ci", "name": "make_spdx.py"},
+    {"type": "SpdxDocument", "spdxId": "urn:example:doc", "creationInfo": "_:ci", "name": "Example App 1.0",
+     "rootElement": ["urn:example:app"]},
+    {"type": "software_Package", "spdxId": "urn:example:app", "creationInfo": "_:ci", "name": "Example App",
+     "software_packageVersion": "1.0", "software_primaryPurpose": "application"},
+    {"type": "software_Package", "spdxId": "urn:example:requests", "creationInfo": "_:ci", "name": "requests",
+     "software_packageVersion": "2.25.0", "software_packageUrl": "pkg:pypi/requests@2.25.0"},
+    {"type": "software_Package", "spdxId": "urn:example:log4j", "creationInfo": "_:ci", "name": "log4j-core",
+     "software_packageVersion": "2.14.1",
+     "externalIdentifier": [{"type": "ExternalIdentifier", "externalIdentifierType": "packageUrl",
+                             "identifier": "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"}]},
+    {"type": "software_Package", "spdxId": "urn:example:urllib3", "creationInfo": "_:ci", "name": "urllib3",
+     "software_packageVersion": "1.26.4", "software_packageUrl": "pkg:pypi/urllib3@1.26.4"},
+    {"type": "software_Package", "spdxId": "urn:example:mystery", "creationInfo": "_:ci", "name": "mystery-lib",
+     "software_packageVersion": "0.1"},
+    {"type": "software_File", "spdxId": "urn:example:file", "creationInfo": "_:ci", "name": "app/main.py"},
+    {"type": "Relationship", "spdxId": "urn:example:r1", "creationInfo": "_:ci", "from": "urn:example:app",
+     "relationshipType": "dependsOn", "to": ["urn:example:requests", "urn:example:log4j"]},
+    {"type": "Relationship", "spdxId": "urn:example:r2", "creationInfo": "_:ci", "from": "urn:example:requests",
+     "relationshipType": "dependsOn", "to": ["urn:example:urllib3"]},
+    {"type": "Relationship", "spdxId": "urn:example:r3", "creationInfo": "_:ci", "from": "urn:example:app",
+     "relationshipType": "contains", "to": ["urn:example:file"]}
+  ]
+}

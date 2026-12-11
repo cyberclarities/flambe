@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% from "_macros.html" import prio, kev %}
+{% block main %}
+{% set v = f.vulnerability %}
+<div class="head">
+  <h1>{{ prio(f.priority) }} {{ kev(f) }} {{ f.vulnerability_id }} in {{ f.package_name }}</h1>
+  <p class="muted"><a href="/apps/{{ f.app.slug }}">{{ f.app.name }}</a> · {{ f.status.value.replace('_',' ') }}{% if f.close_reason %} ({{ f.close_reason.replace('_',' ') }}){% endif %}{% if f.accepted_until %} until {{ f.accepted_until }}{% endif %}</p>
+</div>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<dl class="facts">
+  <dt>Why this priority</dt><dd>{{ f.priority_reason }}</dd>
+  <dt>Package</dt><dd class="mono">{{ f.package.purl }}</dd>
+  <dt>Installed</dt><dd class="mono">{{ f.package.version }}</dd>
+  <dt>Fixed in</dt><dd class="mono">{% if f.fixed_versions %}{{ f.fixed_versions|join(', ') }}{% else %}No fixed version published yet{% endif %}</dd>
+  {% if f.kev %}<dt>CISA KEV</dt><dd>Known exploited{% if f.kev_due_date %}; CISA remediation due {{ f.kev_due_date }}{% endif %}</dd>{% endif %}
+  {% if v %}
+  <dt>Aliases</dt><dd>{{ v.aliases|join(', ') or '—' }}</dd>
+  <dt>Summary</dt><dd>{{ v.summary or '—' }}</dd>
+  <dt>Published</dt><dd>{{ v.published|dt }}{% if v.modified %}; modified {{ v.modified|dt }}{% endif %}</dd>
+  <dt>Advisory</dt><dd><a href="https://osv.dev/vulnerability/{{ v.id }}" rel="noopener noreferrer">osv.dev/vulnerability/{{ v.id }}</a></dd>
+  {% endif %}
+  <dt>First seen</dt><dd>{{ f.first_seen|dt }}</dd>
+  <dt>Last seen</dt><dd>{{ f.last_seen|dt }}</dd>
+</dl>
+
+{% if me.can_triage and f.status.value != 'closed' %}
+<h2>Actions</h2>
+<div class="actions">
+  <form method="post" action="/findings/{{ f.id }}/status" class="card">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="status" value="risk_accepted">
+    <h3>Accept risk</h3>
+    <label>Reason <textarea name="reason" required></textarea></label>
+    <label>Until <input type="date" name="accepted_until" min="{{ today }}" required></label>
+    <button>Accept risk</button>
+  </form>
+  <form method="post" action="/findings/{{ f.id }}/status" class="card">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="status" value="false_positive">
+    <h3>False positive</h3>
+    <label>Reason <textarea name="reason" required></textarea></label>
+    <button>Mark false positive</button>
+  </form>
+  {% if f.status.value != 'open' %}
+  <form method="post" action="/findings/{{ f.id }}/status" class="card">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="status" value="open">
+    <h3>Reopen</h3>
+    <label>Reason <textarea name="reason"></textarea></label>
+    <button>Reopen</button>
+  </form>
+  {% endif %}
+  <form method="post" action="/findings/{{ f.id }}/note" class="card">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <h3>Add a note</h3>
+    <label>Note <textarea name="note" required></textarea></label>
+    <button>Add note</button>
+  </form>
+</div>
+{% endif %}
+
+<h2>History</h2>
+<table class="grid">
+<thead><tr><th>When</th><th>Who</th><th>Change</th><th>Detail</th></tr></thead>
+<tbody>
+{% for e in f.events|reverse %}
+<tr><td>{{ e.at|dt }}</td><td class="small">{{ e.actor }}</td>
+<td>{% if e.old_status != e.new_status %}{{ (e.old_status or 'new').replace('_',' ') }} → {{ e.new_status.replace('_',' ') }}{% endif %}</td>
+<td>{{ e.reason }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

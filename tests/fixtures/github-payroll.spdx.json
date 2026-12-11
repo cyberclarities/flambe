@@ -1,0 +1,31 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "com.github.example/payroll",
+  "documentNamespace": "https://spdx.org/spdxdocs/protobom/payroll-1",
+  "creationInfo": {"created": "2026-12-01T10:00:00Z", "creators": ["Tool: GitHub.com-Dependency-Graph"]},
+  "documentDescribes": ["SPDXRef-com.github.example-payroll"],
+  "packages": [
+    {"SPDXID": "SPDXRef-com.github.example-payroll", "name": "com.github.example/payroll", "versionInfo": "main",
+     "externalRefs": [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:github/example/payroll@main"}]},
+    {"SPDXID": "SPDXRef-maven-log4j-core", "name": "org.apache.logging.log4j:log4j-core", "versionInfo": "2.14.1",
+     "licenseDeclared": "Apache-2.0",
+     "externalRefs": [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"}]},
+    {"SPDXID": "SPDXRef-pip-requests", "name": "Requests", "versionInfo": "2.25.0",
+     "externalRefs": [{"referenceCategory": "PACKAGE_MANAGER", "referenceType": "purl", "referenceLocator": "pkg:pypi/Requests@2.25.0"}]},
+    {"SPDXID": "SPDXRef-npm-lodash", "name": "lodash", "versionInfo": "4.17.20",
+     "externalRefs": [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:npm/lodash@4.17.20"}]},
+    {"SPDXID": "SPDXRef-npm-minimist-1.2.5", "name": "minimist", "versionInfo": "1.2.5"},
+    {"SPDXID": "SPDXRef-npm-babel-core", "name": "@babel/core", "versionInfo": "7.20.0",
+     "externalRefs": [{"referenceCategory": "PACKAGE-MANAGER", "referenceType": "purl", "referenceLocator": "pkg:npm/%40babel/core@7.20.0"}]},
+    {"SPDXID": "SPDXRef-Package-acme", "name": "AcmeLib", "versionInfo": "3.1", "supplier": "Organization: Acme Corp"}
+  ],
+  "relationships": [
+    {"spdxElementId": "SPDXRef-DOCUMENT", "relationshipType": "DESCRIBES", "relatedSpdxElement": "SPDXRef-com.github.example-payroll"},
+    {"spdxElementId": "SPDXRef-com.github.example-payroll", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "SPDXRef-maven-log4j-core"},
+    {"spdxElementId": "SPDXRef-com.github.example-payroll", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "SPDXRef-pip-requests"},
+    {"spdxElementId": "SPDXRef-com.github.example-payroll", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "SPDXRef-npm-lodash"},
+    {"spdxElementId": "SPDXRef-npm-lodash", "relationshipType": "DEPENDS_ON", "relatedSpdxElement": "SPDXRef-npm-minimist-1.2.5"}
+  ]
+}

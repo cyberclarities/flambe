@@ -1,0 +1,30 @@
+# Copy into an app repo as .github/workflows/flambe-sbom.yml.
+# Needs two repository settings: variable FLAMBE_URL, secret FLAMBE_TOKEN (a per-app
+# ingest token from `flambe-admin create-token --kind app_ingest --app <slug>`).
+# The runner must be able to reach Stile; on-prem that usually means a self-hosted runner.
+name: flambe-sbom
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1"   # weekly, so quiet repos stay fresh
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sbom:
+    runs-on: ubuntu-latest   # or [self-hosted]
+    env:
+      APP: payroll           # the Flambe app slug
+    steps:
+      - name: Export the dependency graph as SPDX
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/${{ github.repository }}/dependency-graph/sbom" --jq .sbom > sbom.spdx.json
+      - name: Send it to Flambe
+        run: |
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Bearer ${{ secrets.FLAMBE_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            --data-binary @sbom.spdx.json \
+            "${{ vars.FLAMBE_URL }}/api/v1/apps/${APP}/sboms"

@@ -1,0 +1,27 @@
+{
+  "@context": ["https://spdx.org/rdf/3.0.1/spdx-context.jsonld"],
+  "@graph": [
+    {"type": "CreationInfo", "@id": "_:creationinfo", "spdxId": "SPDXRef-CreationInfo-1",
+     "specVersion": "3.0", "created": "2026-12-11T18:01:31Z",
+     "createdBy": ["SPDXRef-Organization-1"], "createdUsing": ["SPDXRef-Tool-1"]},
+    {"type": "Organization", "spdxId": "SPDXRef-Organization-1", "name": "Example Org", "creationInfo": "_:creationinfo"},
+    {"type": "Tool", "spdxId": "SPDXRef-Tool-1", "name": "Microsoft.SBOMTool-4.1.5", "creationInfo": "_:creationinfo"},
+    {"type": "SpdxDocument", "spdxId": "SPDXRef-DOCUMENT", "name": "Example App 2.0", "creationInfo": "_:creationinfo"},
+    {"type": "software_Package", "spdxId": "SPDXRef-Package-root", "name": "Example App",
+     "software_packageVersion": "2.0", "creationInfo": "_:creationinfo"},
+    {"type": "software_Package", "spdxId": "SPDXRef-Package-a", "name": "fastapi",
+     "software_packageVersion": "0.167.0", "externalIdentifier": ["SPDXRef-ExternalIdentifier-a"], "creationInfo": "_:creationinfo"},
+    {"type": "ExternalIdentifier", "spdxId": "SPDXRef-ExternalIdentifier-a", "externalIdentifierType": "purl",
+     "identifier": "pkg:pypi/fastapi@0.167.0", "creationInfo": "_:creationinfo"},
+    {"type": "software_Package", "spdxId": "SPDXRef-Package-b", "name": "starlette",
+     "software_packageVersion": "1.10.0", "externalIdentifier": ["SPDXRef-ExternalIdentifier-b"], "creationInfo": "_:creationinfo"},
+    {"type": "ExternalIdentifier", "spdxId": "SPDXRef-ExternalIdentifier-b", "externalIdentifierType": "purl",
+     "identifier": "pkg:pypi/starlette@1.10.0", "creationInfo": "_:creationinfo"},
+    {"type": "Relationship", "spdxId": "SPDXRef-Relationship-1", "relationshipType": "DESCRIBES",
+     "from": "SPDXRef-DOCUMENT", "to": ["SPDXRef-Package-root"], "creationInfo": "_:creationinfo"},
+    {"type": "Relationship", "spdxId": "SPDXRef-Relationship-2", "relationshipType": "DEPENDS_ON",
+     "from": "SPDXRef-Package-root", "to": ["SPDXRef-Package-a"], "creationInfo": "_:creationinfo"},
+    {"type": "Relationship", "spdxId": "SPDXRef-Relationship-3", "relationshipType": "DEPENDS_ON",
+     "from": "SPDXRef-Package-a", "to": ["SPDXRef-Package-b"], "creationInfo": "_:creationinfo"}
+  ]
+}

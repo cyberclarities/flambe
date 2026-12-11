@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }}</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#22262C">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="24" height="24"> Flambe</a>
+  {% if me %}
+  <nav>
+    <a href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}>Queue</a>
+    <a href="/apps" {% if request.url.path.startswith('/apps') %}aria-current="page"{% endif %}>Apps</a>
+    <a href="/search" {% if request.url.path.startswith('/search') %}aria-current="page"{% endif %}>Search</a>
+  </nav>
+  <form class="quicksearch" action="/search" method="get" role="search">
+    <input name="q" placeholder="Package, purl, CVE or GHSA" aria-label="Search">
+  </form>
+  <div class="who">
+    <a href="/account">{{ me.user.username }}</a> <span class="role">{{ me.user.role.value }}</span>
+    <form action="/logout" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Sign out</button></form>
+  </div>
+  {% endif %}
+</header>
+<main>
+{% block main %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block main %}
+<section class="narrow card">
+  <h1>Your account</h1>
+  <p>{{ me.user.username }} · {{ me.user.role.value }}{% if me.user.email %} · {{ me.user.email }}{% endif %}</p>
+  {% if msg %}<p class="ok">{{ msg }}</p>{% endif %}
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <h2>Change password</h2>
+  <form method="post" action="/account/password">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Current password <input type="password" name="current" autocomplete="current-password" required></label>
+    <label>New password <input type="password" name="new" autocomplete="new-password" minlength="14" required></label>
+    <label>New password again <input type="password" name="confirm" autocomplete="new-password" minlength="14" required></label>
+    <button>Change password</button>
+  </form>
+</section>
+{% endblock %}

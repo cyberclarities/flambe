@@ -1,0 +1,23 @@
+{% macro prio(n) %}<span class="prio p{{ n }}">P{{ n }}</span>{% endmacro %}
+{% macro kev(f) %}{% if f.kev %}<span class="kev" title="On CISA KEV{% if f.kev_due_date %}, CISA due {{ f.kev_due_date }}{% endif %}">KEV</span>{% endif %}{% endmacro %}
+{% macro findings_table(rows, show_app=True) %}
+<table class="grid">
+<thead><tr><th>Priority</th>{% if show_app %}<th>App</th>{% endif %}<th>Package</th><th>Installed</th><th>Fix</th><th>Advisory</th><th>First seen</th><th>Status</th></tr></thead>
+<tbody>
+{% for f in rows %}
+<tr>
+  <td>{{ prio(f.priority) }} {{ kev(f) }}</td>
+  {% if show_app %}<td><a href="/apps/{{ f.app.slug }}">{{ f.app.name }}</a></td>{% endif %}
+  <td><span class="eco">{{ f.ecosystem }}</span> {{ f.package_name }}</td>
+  <td class="mono">{{ f.package.version }}</td>
+  <td class="mono">{% if f.fixed_versions %}{{ f.fixed_versions[0] }}{% else %}<span class="muted">none yet</span>{% endif %}</td>
+  <td><a href="/findings/{{ f.id }}">{{ f.vulnerability_id }}</a>{% if f.vulnerability and f.vulnerability.cve_ids and f.vulnerability_id not in f.vulnerability.cve_ids %} <span class="muted">{{ f.vulnerability.cve_ids|join(', ') }}</span>{% endif %}</td>
+  <td>{{ f.first_seen.strftime('%Y-%m-%d') }}</td>
+  <td>{{ f.status.value.replace('_', ' ') }}</td>
+</tr>
+{% else %}
+<tr><td colspan="{{ 8 if show_app else 7 }}" class="empty">Nothing here.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endmacro %}

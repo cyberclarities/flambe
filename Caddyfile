@@ -1,0 +1,46 @@
+# Flambe on its own Caddy, for running without Stile. Used only when COMPOSE_FILE
+# in .env is commented out (see docker-compose.nginx.yml).
+
+{$SERVER_NAME} {
+    # 'tls internal' issues a self-signed certificate from Caddy's local CA.
+    # Fine for localhost. On a real hostname, swap this for a public ACME cert
+    # (delete the line and Caddy provisions one automatically) or point it at
+    # your internal PKI. A security tool should not teach its users to click
+    # through certificate warnings.
+    tls internal
+
+    encode gzip
+
+    # Matches FLAMBE_MAX_SBOM_MB, so an oversized SBOM gets Flambe's own message
+    # and not a bare 413 from the proxy. Flambe enforces the same limit itself.
+    request_body {
+        max_size {$FLAMBE_MAX_SBOM_MB}MB
+    }
+
+    header {
+        # Defence in depth: the app sets these too.
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options    "nosniff"
+        X-Frame-Options           "DENY"
+        Referrer-Policy           "same-origin"
+        -Server
+    }
+
+    reverse_proxy web:{$PORT} {
+        # Caddy sets X-Forwarded-For to the connecting address and ignores
+        # whatever the client sent, because no trusted_proxies are configured.
+        # Flambe's audit log depends on that.
+        transport http {
+            response_header_timeout 2m
+            read_timeout            2m
+            write_timeout           2m
+        }
+    }
+}
+
+# Port 80 is not published in docker-compose.yml, so this block only takes
+# effect once "80:80" is uncommented there. Left in place so enabling HTTP is a
+# one-line change that still redirects rather than serving plaintext.
+{$SERVER_NAME}:80 {
+    redir https://{host}{uri} permanent
+}

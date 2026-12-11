@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block main %}
+<section class="narrow card">
+  <h1>Sign in</h1>
+  {% if sso %}
+  <p>Sign-in goes through single sign-on.</p>
+  {% else %}
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/login">
+    <label>Username <input name="username" autocomplete="username" required autofocus></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <button>Continue</button>
+  </form>
+  <p class="muted">Every account uses a one-time code from an authenticator app after the password.</p>
+  {% endif %}
+</section>
+{% endblock %}

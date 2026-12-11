@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_macros.html" import prio %}
+{% block main %}
+<div class="head">
+  <h1>Who has it?</h1>
+  <form class="filters" method="get" action="/search">
+    <label>Package name, purl, CVE or GHSA <input name="q" value="{{ q }}" size="48" autofocus></label>
+    <button>Search</button>
+    {% if r and r.hits %}<a class="button secondary" href="/api/v1/search?format=csv&q={{ q|urlencode }}">CSV</a>{% endif %}
+  </form>
+</div>
+{% if r %}
+  {% if r.note %}<p class="warn">{{ r.note }}</p>{% endif %}
+  {% for k in r.kev %}<p class="kevline"><span class="kev">KEV</span> {{ k.cve_id }} is on CISA's Known Exploited Vulnerabilities list{% if k.due_date %}, remediation due {{ k.due_date }}{% endif %}{% if k.known_ransomware %}, with known ransomware use{% endif %}.</p>{% endfor %}
+  {% for v in r.vulnerabilities %}
+  <div class="card">
+    <h2>{{ v.id }}{% if v.withdrawn %} <span class="tag">withdrawn</span>{% endif %}</h2>
+    <p>{{ v.summary or '' }}</p>
+    <p class="muted">Aliases: {{ v.aliases|join(', ') or 'none' }}. Affects: {% for a in v.affected %}{{ a.ecosystem }}/{{ a.package_name }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  </div>
+  {% endfor %}
+  <h2>{{ r.hits|length }} app{{ '' if r.hits|length == 1 else 's' }} {% if r.kind == 'vulnerability' %}affected{% else %}carry a match{% endif %}</h2>
+  <table class="grid">
+  <thead><tr><th>App</th><th>Package</th><th>Version</th><th>Open findings on this package</th></tr></thead>
+  <tbody>
+  {% for h in r.hits %}
+  <tr>
+    <td><a href="/apps/{{ h.app.slug }}">{{ h.app.name }}</a></td>
+    <td class="mono">{{ h.package.purl }}</td>
+    <td class="mono">{{ h.package.version }}</td>
+    <td>{% for f in h.findings %}<a href="/findings/{{ f.id }}">{{ prio(f.priority) }}{% if f.kev %} KEV{% endif %} {{ f.vulnerability_id }}</a>{% if not loop.last %}<br>{% endif %}{% else %}<span class="muted">none</span>{% endfor %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="4" class="empty">No app's current SBOM carries a match.</td></tr>
+  {% endfor %}
+  </tbody>
+  </table>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="head"><h1>Apps</h1><p class="muted">{{ summaries|length }} tracked.</p></div>
+{% if me and me.is_admin %}
+<details class="card add-app"{% if error or not summaries %} open{% endif %}>
+  <summary>Add an app</summary>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" action="/apps" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="fields">
+      <label>Short name <input name="slug" value="{{ form.slug or '' }}" maxlength="100" placeholder="payroll-api" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+        <span class="muted small">Lowercase letters, digits and hyphens, like <code>payroll-api</code>. Used in links and the CLI.</span></label>
+      <label>Display name <input name="name" value="{{ form.name or '' }}" maxlength="200" placeholder="Payroll API"></label>
+      <label>SBOMs come from
+        <select name="source" required>
+          {% for s in sources %}<option value="{{ s }}"{% if form.source == s %} selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Owner team <input name="owner_team" value="{{ form.owner_team or '' }}" maxlength="200"></label>
+      <label>Owner email <input name="owner_email" type="email" value="{{ form.owner_email or '' }}" maxlength="255"></label>
+      <label>Criticality
+        <select name="criticality">
+          {% for c in ['1', '2', '3', '4'] %}<option value="{{ c }}"{% if (form.criticality or '3') == c %} selected{% endif %}>{{ c }}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
+    <label class="check"><input type="checkbox" name="internet_facing" value="1"{% if form.internet_facing %} checked{% endif %}> Internet-facing</label>
+    <label>First SBOM, optional (SPDX 2.2, 2.3 or 3.0 JSON) <input type="file" name="file" accept=".json,application/json"></label>
+    <button>Add app</button>
+  </form>
+</details>
+{% endif %}
+<table class="grid">
+<thead><tr><th>App</th><th>Owner</th><th>Source</th><th>Open findings</th><th>KEV</th><th>Worst</th><th>Last SBOM</th></tr></thead>
+<tbody>
+{% for s in summaries %}{% set a = s.app %}{% set age = days_ago(a.last_sbom_at) %}
+<tr>
+  <td><a href="/apps/{{ a.slug }}">{{ a.name }}</a>{% if a.internet_facing %} <span class="tag">internet-facing</span>{% endif %}</td>
+  <td>{{ a.owner_team or '' }}</td>
+  <td>{{ a.source.value }}</td>
+  <td>{{ s.open }}</td>
+  <td>{% if s.kev %}<span class="kev">{{ s.kev }}</span>{% endif %}</td>
+  <td>{% if s.worst %}<span class="prio p{{ s.worst }}">P{{ s.worst }}</span>{% endif %}</td>
+  <td>{% if age is none %}<span class="muted">never</span>{% else %}{{ age }} day{{ '' if age == 1 else 's' }} ago{% if age > a.expected_refresh_days %} <span class="stale">stale</span>{% endif %}{% endif %}</td>
+</tr>
+{% else %}
+<tr><td colspan="7" class="empty">No apps yet. An admin adds them above, or with <code>flambe-admin create-app</code>.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

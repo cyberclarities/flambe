@@ -1,0 +1,9 @@
+# Shell scripts run inside Linux containers (deploy/postgres-init/) and on the
+# server (update.sh). A CRLF line ending there fails with a confusing "not found".
+*.sh  text eol=lf
+
+# Binary fixtures and icons. Git's auto-detection already treats these as binary;
+# say it explicitly so a line-ending pass can never touch them.
+*.gz   binary
+*.png  binary
+*.ico  binary
