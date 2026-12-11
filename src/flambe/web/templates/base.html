@@ -11,26 +11,45 @@
 <meta name="theme-color" content="#22262C">
 <link rel="stylesheet" href="/static/style.css">
 </head>
-<body>
-<header class="top">
-  <a class="brand" href="/"><img src="/favicon.svg" alt="" width="24" height="24"> Flambe</a>
-  {% if me %}
-  <nav>
-    <a href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}>Queue</a>
-    <a href="/apps" {% if request.url.path.startswith('/apps') %}aria-current="page"{% endif %}>Apps</a>
-    <a href="/search" {% if request.url.path.startswith('/search') %}aria-current="page"{% endif %}>Search</a>
-  </nav>
+<body class="{{ 'with-nav' if me else 'no-nav' }}">
+{% if me %}
+{% set path = request.url.path %}
+<aside id="sidebar">
+  <a class="brand" href="/">
+    <img src="/favicon.svg" alt="" width="28" height="28">
+    <span><span class="kicker">Cybersecurity</span><span class="title">Flambe</span><span class="version">Version {{ version }}</span></span>
+  </a>
   <form class="quicksearch" action="/search" method="get" role="search">
     <input name="q" placeholder="Package, purl, CVE or GHSA" aria-label="Search">
   </form>
-  <div class="who">
-    <a href="/account">{{ me.user.username }}</a> <span class="role">{{ me.user.role.value }}</span>
+  <nav aria-label="Main">
+    <div class="nav-section">Main</div>
+    <a href="/" {% if path == '/' %}aria-current="page"{% endif %}><span class="ico" aria-hidden="true">◧</span> Dashboard</a>
+    <a href="/queue" {% if path == '/queue' or path.startswith('/findings') %}aria-current="page"{% endif %}><span class="ico" aria-hidden="true">☰</span> Queue</a>
+    <a href="/apps" {% if path.startswith('/apps') %}aria-current="page"{% endif %}><span class="ico" aria-hidden="true">▦</span> Apps</a>
+    <a href="/search" {% if path.startswith('/search') %}aria-current="page"{% endif %}><span class="ico" aria-hidden="true">⌕</span> Who has it?</a>
+    {% if me.is_admin %}
+    {% set in_admin = path.startswith('/admin') %}
+    <details class="nav-group" id="nav-admin" data-keep-open="{{ 'yes' if in_admin else 'no' }}" open>
+      <summary class="nav-section">Admin <span class="chev" aria-hidden="true">›</span></summary>
+      <a href="/admin/users" {% if path.startswith('/admin/users') %}aria-current="page"{% endif %}><span class="ico" aria-hidden="true">☺</span> Users</a>
+      <a href="/admin/tokens" {% if path.startswith('/admin/tokens') %}aria-current="page"{% endif %}><span class="ico" aria-hidden="true">⚿</span> API tokens</a>
+      <a href="/admin/feeds" {% if path.startswith('/admin/feeds') %}aria-current="page"{% endif %}><span class="ico" aria-hidden="true">↻</span> Feeds &amp; jobs</a>
+      <a href="/admin/settings" {% if path.startswith('/admin/settings') %}aria-current="page"{% endif %}><span class="ico" aria-hidden="true">⚙</span> Priority settings</a>
+      <a href="/admin/audit" {% if path.startswith('/admin/audit') %}aria-current="page"{% endif %}><span class="ico" aria-hidden="true">≡</span> Audit log</a>
+    </details>
+    {% endif %}
+  </nav>
+  <div class="user-footer">
+    <div><a href="/account"><strong>{{ me.user.display_name or me.user.username }}</strong></a></div>
+    <div class="role">{{ me.user.role.value|capitalize }}</div>
     <form action="/logout" method="post"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="link">Sign out</button></form>
   </div>
-  {% endif %}
-</header>
+</aside>
+{% endif %}
 <main>
 {% block main %}{% endblock %}
 </main>
+{% if me %}<script src="/static/nav.js"></script>{% endif %}
 </body>
 </html>

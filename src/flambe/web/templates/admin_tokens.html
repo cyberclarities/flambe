@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="head">
+  <h1>API tokens</h1>
+  <p class="muted">Every token Flambe has issued. Flambe keeps only a hash; the token itself was shown once, when it was made. Create and revoke them with <code>flambe-admin</code> (Administrator Guide §6).</p>
+</div>
+<table class="grid">
+<thead><tr><th>Prefix</th><th>Kind</th><th>Name</th><th>For</th><th>Scopes</th><th>Created</th><th>Expires</th><th>Last used</th><th>State</th></tr></thead>
+<tbody>
+{% for t in tokens %}
+<tr>
+  <td class="mono">{{ t.prefix }}</td>
+  <td>{{ t.kind.value }}</td>
+  <td>{{ t.name }}</td>
+  <td>{% if t.app %}<a href="/apps/{{ t.app.slug }}">{{ t.app.slug }}</a>{% elif t.user %}{{ t.user.username }}{% else %}<span class="muted">–</span>{% endif %}</td>
+  <td class="small mono">{{ t.scopes|join(', ') }}</td>
+  <td>{{ t.created_at.strftime('%Y-%m-%d') }}</td>
+  <td>{{ t.expires_at.strftime('%Y-%m-%d') }}</td>
+  <td>{{ t.last_used_at|dt or 'never' }}</td>
+  <td>{% if t.revoked_at %}<span class="pill bad">revoked</span>{% elif t.expires_at <= now %}<span class="pill bad">expired</span>{% elif t.expires_at <= soon %}<span class="pill behind">expires soon</span>{% else %}<span class="pill ok">active</span>{% endif %}</td>
+</tr>
+{% else %}
+<tr><td colspan="9" class="empty">No tokens yet.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+<p class="small muted">A pipeline with an expired token fails only when it next runs. "Expires soon" means within 30 days; tell the app's owners before it does.</p>
+<h2>Common changes</h2>
+<table class="grid">
+<thead><tr><th>To</th><th>Run on the server, in the Flambe folder</th></tr></thead>
+<tbody>
+<tr><td>Token for an app's CI</td><td class="mono">docker compose exec web flambe-admin create-token --kind app_ingest --app SLUG --name "SLUG CI"</td></tr>
+<tr><td>Token for a person's CLI</td><td class="mono">docker compose exec web flambe-admin create-token --kind personal --user NAME --name "NAME laptop" --days 30</td></tr>
+<tr><td>Revoke</td><td class="mono">docker compose exec web flambe-admin revoke-token PREFIX</td></tr>
+</tbody>
+</table>
+{% endblock %}

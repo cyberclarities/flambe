@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="head">
+  <h1>Audit log</h1>
+  <p class="muted">{{ total }} entr{{ 'y' if total == 1 else 'ies' }}, newest first. Every sign-in, every write and every call by a service token.</p>
+</div>
+<form class="filters" method="get" action="/admin/audit">
+  <label>Action <select name="action"><option value="">Any</option>{% for a in actions %}<option value="{{ a }}" {% if a == action %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></label>
+  <label>Who <input name="actor" value="{{ actor }}" size="14"></label>
+  <label>Target or address <input name="q" value="{{ q }}" size="16"></label>
+  <button>Filter</button>
+</form>
+<table class="grid">
+<thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>From</th><th>Detail</th></tr></thead>
+<tbody>
+{% for e in rows %}
+<tr><td>{{ e.at|dt }}</td><td>{{ e.actor }}</td><td class="mono">{{ e.action }}</td><td class="mono small">{{ e.target or '' }}</td><td class="mono small">{{ e.source_ip or '' }}</td>
+<td class="small mono">{% if e.detail %}{{ e.detail|tojson }}{% endif %}</td></tr>
+{% else %}
+<tr><td colspan="6" class="empty">Nothing matches.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% if pages > 1 %}
+<nav class="pager">
+  {% if page > 1 %}<a href="?{{ keep }}&amp;page={{ page - 1 }}">Previous</a>{% endif %}
+  Page {{ page }} of {{ pages }}
+  {% if page < pages %}<a href="?{{ keep }}&amp;page={{ page + 1 }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

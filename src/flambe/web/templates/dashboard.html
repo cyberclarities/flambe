@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% from "_macros.html" import prio, kev %}
+{% block main %}
+<div class="head">
+  <h1>Dashboard</h1>
+  <p class="muted">What we track, what needs attention, and how long open findings have waited. Every number links to the list behind it. As of {{ now|dt }}.</p>
+</div>
+
+<div class="kpis">
+  <a class="kpi" href="/queue">
+    <div class="label">Open findings</div>
+    <div class="value">{{ d.open_total }}</div>
+    <div class="sub prio-strip">{% for n in [1,2,3] %}<span>{{ prio(n) }} {{ d.open_by_priority.get(n, 0) }}</span>{% endfor %}</div>
+  </a>
+  <a class="kpi {{ 'hot' if d.kev_open }}" href="/queue?kev=1">
+    <div class="label">On CISA KEV</div>
+    <div class="value">{{ d.kev_open }}</div>
+    <div class="sub">{% if d.kev_overdue %}<strong>{{ d.kev_overdue }} past CISA's due date</strong>{% elif d.kev_due_soon %}{{ d.kev_due_soon }} due within 14 days{% else %}None past due{% endif %}</div>
+  </a>
+  <a class="kpi" href="/queue">
+    <div class="label">Median age, open</div>
+    <div class="value">{% if d.median_age is not none %}{{ d.median_age }}<small> d</small>{% else %}–{% endif %}</div>
+    <div class="sub">{% if d.oldest_age is not none %}Oldest {{ d.oldest_age }} days{% else %}Nothing open{% endif %}</div>
+  </a>
+  <a class="kpi" href="/queue?status=closed">
+    <div class="label">Last 30 days</div>
+    <div class="value">{{ d.new_30 }} <small class="muted">new</small></div>
+    <div class="sub">{{ d.closed_30 }} closed by newer SBOMs or advisories</div>
+  </a>
+  <a class="kpi {{ 'hot' if d.accepted_expired or d.accepted_kev }}" href="/queue?status=risk_accepted">
+    <div class="label">Accepted risk</div>
+    <div class="value">{{ d.accepted }}</div>
+    <div class="sub">{% if d.accepted_expired %}<strong>{{ d.accepted_expired }} past expiry</strong>{% else %}None past expiry{% endif %}{% if d.accepted_kev %}, <strong>{{ d.accepted_kev }} now on KEV</strong>{% endif %}</div>
+  </a>
+  <a class="kpi {{ 'hot' if d.apps_stale or d.apps_never }}" href="/apps">
+    <div class="label">Apps tracked</div>
+    <div class="value">{{ d.apps_total }}</div>
+    <div class="sub">{% if d.apps_stale or d.apps_never %}<strong>{{ d.apps_stale|length }} stale</strong>{% if d.apps_never %}, {{ d.apps_never|length }} never sent an SBOM{% endif %}{% else %}All current{% endif %}</div>
+  </a>
+</div>
+
+<div class="panels">
+
+<section class="panel">
+  <h2>Needs attention</h2>
+  <p class="lede">Things that are true now and won't fix themselves.</p>
+  <ul class="attention">
+    {% if d.kev_overdue %}<li><span class="n">{{ d.kev_overdue }}</span><span class="sev crit">Critical</span><span>KEV finding{{ 's' if d.kev_overdue != 1 }} past CISA's remediation due date. <a href="/queue?kev=1">Open the KEV list</a></span></li>{% endif %}
+    {% if d.accepted_kev %}<li><span class="n">{{ d.accepted_kev }}</span><span class="sev crit">Critical</span><span>Accepted risk{{ 's' if d.accepted_kev != 1 }} now on KEV. The acceptance was made before anyone was exploiting it. <a href="/queue?status=risk_accepted&amp;kev=1">Review</a></span></li>{% endif %}
+    {% if d.accepted_expired %}<li><span class="n">{{ d.accepted_expired }}</span><span class="sev warn">Review</span><span>Accepted risk{{ 's' if d.accepted_expired != 1 }} past the agreed expiry. Flambe does not reopen these on its own yet. <a href="/queue?status=risk_accepted">Review</a></span></li>{% endif %}
+    {% for f in d.feeds if f.failing %}<li><span class="n">!</span><span class="sev crit">Feed</span><span>{{ f.label }} is failing{% if f.last_error %}: <span class="mono small">{{ f.last_error }}</span>{% endif %}. Findings may be missing. {% if me.is_admin %}<a href="/admin/feeds">Feeds &amp; jobs</a>{% endif %}</span></li>{% endfor %}
+    {% for f in d.feeds if f.behind and not f.failing %}<li><span class="n">!</span><span class="sev warn">Feed</span><span>{{ f.label }} has not completed {% if f.last_ok %}since {{ f.last_ok|dt }}{% else %}a run yet{% endif %}. {% if me.is_admin %}<a href="/admin/feeds">Feeds &amp; jobs</a>{% endif %}</span></li>{% endfor %}
+    {% if d.apps_stale %}<li><span class="n">{{ d.apps_stale|length }}</span><span class="sev warn">Stale</span><span>App{{ 's' if d.apps_stale|length != 1 }} with no SBOM in longer than expected. A stale app is not a clean app; it means we don't know.
+      {% for r in d.apps_stale[:5] %}<a href="/apps/{{ r.app.slug }}">{{ r.app.name }}</a> ({{ r.sbom_age }} d){{ ', ' if not loop.last }}{% endfor %}{% if d.apps_stale|length > 5 %} and {{ d.apps_stale|length - 5 }} more{% endif %}</span></li>{% endif %}
+    {% if d.apps_never %}<li><span class="n">{{ d.apps_never|length }}</span><span class="sev info">Missing</span><span>App{{ 's' if d.apps_never|length != 1 }} that never sent an SBOM: {% for a in d.apps_never[:5] %}<a href="/apps/{{ a.slug }}">{{ a.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</span></li>{% endif %}
+    {% for u in d.unresolved_apps[:3] if u.share >= 0.1 %}<li><span class="n">{{ u.unresolved }}</span><span class="sev info">Blind spot</span><span>Unresolved packages in <a href="/apps/{{ u.app.slug }}">{{ u.app.name }}</a> ({{ (u.share * 100)|round|int }}% of its SBOM). Flambe can't match what it can't identify.</span></li>{% endfor %}
+    {% if not d.attention and not (d.unresolved_apps|selectattr('share', 'ge', 0.1)|list) %}<li class="allclear">Nothing outstanding beyond the open queue.</li>{% endif %}
+  </ul>
+</section>
+
+<section class="panel">
+  <h2>How long findings have been open</h2>
+  <p class="lede">Open findings by priority and days since Flambe first saw them. Darker means more. Choose a number to see those findings.</p>
+  <table class="grid heat">
+    <thead><tr><th>Priority</th>{% for label, lo, hi in bands %}<th class="num">{{ label }}</th>{% endfor %}<th class="num">Total</th></tr></thead>
+    <tbody>
+    {% for row in d.age_matrix %}
+      <tr><td>{{ prio(row.priority) }}</td>
+      {% for n in row.cells %}{% set b = bands[loop.index0] %}
+        <td class="c h{{ heat(n) }}">{% if n %}<a href="/queue?priority={{ row.priority }}&amp;min_age={{ b[1] }}{% if b[2] is not none %}&amp;max_age={{ b[2] }}{% endif %}" title="{{ n }} open P{{ row.priority }}, {{ b[0] }}">{{ n }}</a>{% else %}0{% endif %}</td>
+      {% endfor %}
+      <td class="num"><strong>{{ row.total }}</strong></td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><td>All</td>{% for n in d.age_totals %}{% set b = bands[loop.index0] %}<td class="num">{% if n %}<a href="/queue?min_age={{ b[1] }}{% if b[2] is not none %}&amp;max_age={{ b[2] }}{% endif %}">{{ n }}</a>{% else %}0{% endif %}</td>{% endfor %}<td class="num">{{ d.open_total }}</td></tr></tfoot>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Open findings, last 12 weeks</h2>
+  <p class="lede">Count of open findings at the end of each week, rebuilt from each finding's history. Hover a point for its value.</p>
+  {% if d.open_total or (d.trend|map(attribute='open')|max) %}
+  <svg class="chart" viewBox="0 0 {{ t.width }} {{ t.height + 18 }}" width="100%" role="img" aria-labelledby="trend-title">
+    <title id="trend-title">Open findings at the end of each of the last 12 weeks, from {{ d.trend[0].open }} to {{ d.trend[-1].open }}</title>
+    {% for k in t.ticks %}
+      <line class="gridline" x1="{{ t.pad }}" x2="{{ t.width - 8 }}" y1="{{ k.y }}" y2="{{ k.y }}"/>
+      <text x="{{ t.pad - 6 }}" y="{{ k.y + 4 }}" text-anchor="end">{{ k.v }}</text>
+    {% endfor %}
+    <polyline class="line" points="{{ t.points }}"/>
+    {% for p in t.dots %}
+      <g><title>Week ending {{ p.at.strftime('%Y-%m-%d') }}: {{ p.open }} open</title>
+      <circle class="hit" cx="{{ p.x }}" cy="{{ p.y }}" r="12"/>
+      <circle class="dot" cx="{{ p.x }}" cy="{{ p.y }}" r="4"/></g>
+      {% if loop.first or loop.last or loop.index0 == 6 %}<text x="{{ p.x }}" y="{{ t.height + 14 }}" text-anchor="{{ 'start' if loop.first else ('end' if loop.last else 'middle') }}">{{ p.at.strftime('%b %d') }}</text>{% endif %}
+    {% endfor %}
+  </svg>
+  <details class="small"><summary>Show as a table</summary>
+    <table class="grid"><thead><tr><th>Week ending</th><th class="num">Open</th></tr></thead>
+    <tbody>{% for p in d.trend %}<tr><td>{{ p.at.strftime('%Y-%m-%d') }}</td><td class="num">{{ p.open }}</td></tr>{% endfor %}</tbody></table>
+  </details>
+  {% else %}<p class="empty">No findings yet.</p>{% endif %}
+</section>
+
+<section class="panel">
+  <h2>On CISA KEV</h2>
+  <p class="lede">Open findings someone is already exploiting, soonest CISA due date first. CISA's dates bind federal agencies; they're a fair yardstick for us.</p>
+  <table class="grid">
+    <thead><tr><th>App</th><th>Package</th><th>Advisory</th><th class="num">CISA due</th></tr></thead>
+    <tbody>
+    {% for f, due in d.kev_list %}
+      <tr><td><a href="/apps/{{ f.app.slug }}">{{ f.app.name }}</a></td><td>{{ f.package_name }} <span class="mono muted">{{ f.package.version }}</span></td>
+      <td><a href="/findings/{{ f.id }}">{{ f.vulnerability_id }}</a></td>
+      <td class="num">{% if due is none %}<span class="muted">none</span>{% elif due < 0 %}<strong class="pill bad">{{ -due }} d overdue</strong>{% elif due == 0 %}<strong>today</strong>{% else %}in {{ due }} d{% endif %}</td></tr>
+    {% else %}
+      <tr><td colspan="4" class="empty">No open KEV findings.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Longest open</h2>
+  <p class="lede">The ten oldest open P1–P3 findings. Age alone isn't urgency; priority is. But an old P2 is a question someone should be able to answer.</p>
+  <table class="grid">
+    <thead><tr><th>Priority</th><th>App</th><th>Package</th><th>Advisory</th><th class="num">Open</th></tr></thead>
+    <tbody>
+    {% for f, age in d.oldest %}
+      <tr><td>{{ prio(f.priority) }} {{ kev(f) }}</td><td><a href="/apps/{{ f.app.slug }}">{{ f.app.name }}</a></td>
+      <td>{{ f.package_name }}</td><td><a href="/findings/{{ f.id }}">{{ f.vulnerability_id }}</a></td><td class="num">{{ age }} d</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="empty">Nothing open.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>By app</h2>
+  <p class="lede">Worst first: by worst priority, then KEV count, then open count.</p>
+  <table class="grid">
+    <thead><tr><th>App</th><th>Worst</th><th class="num">Open</th><th class="num">KEV</th><th class="num">Oldest</th><th class="num">Last SBOM</th></tr></thead>
+    <tbody>
+    {% for r in d.by_app[:12] %}
+      <tr><td><a href="/apps/{{ r.app.slug }}">{{ r.app.name }}</a>{% if r.app.internet_facing %} <span class="tag">internet-facing</span>{% endif %}</td>
+      <td>{% if r.worst %}{{ prio(r.worst) }}{% else %}<span class="muted">–</span>{% endif %}</td>
+      <td class="num">{{ r.open }}</td><td class="num">{% if r.kev %}<span class="kev">{{ r.kev }}</span>{% else %}0{% endif %}</td>
+      <td class="num">{% if r.oldest is not none %}{{ r.oldest }} d{% else %}<span class="muted">–</span>{% endif %}</td>
+      <td class="num">{% if r.sbom_age is none %}<span class="muted">never</span>{% else %}{{ r.sbom_age }} d{% if r.stale %} <span class="stale">stale</span>{% endif %}{% endif %}</td></tr>
+    {% else %}
+      <tr><td colspan="6" class="empty">No apps yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if d.by_app|length > 12 %}<p class="small"><a href="/apps">All {{ d.by_app|length }} apps</a></p>{% endif %}
+</section>
+
+<section class="panel">
+  <h2>Recent SBOMs</h2>
+  <p class="lede">The latest uploads, newest first.</p>
+  <table class="grid">
+    <thead><tr><th>Received</th><th>App</th><th class="num">Packages</th><th class="num">Unresolved</th><th>Uploaded by</th></tr></thead>
+    <tbody>
+    {% for s in d.recent_sboms %}
+      <tr><td class="nowrap">{{ s.received_at.strftime('%Y-%m-%d %H:%M') }}</td><td><a href="/apps/{{ s.app.slug }}">{{ s.app.name }}</a></td>
+      <td class="num">{{ s.package_count }}</td><td class="num">{{ s.unresolved_count }}</td><td class="small">{{ s.uploaded_by or '' }}</td></tr>
+    {% else %}
+      <tr><td colspan="5" class="empty">No SBOMs yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Feeds</h2>
+  <p class="lede">When the worker last finished each pull. Findings are only as current as these.</p>
+  <table class="grid">
+    <thead><tr><th>Feed</th><th>Every</th><th>Last finished</th><th>State</th></tr></thead>
+    <tbody>
+    {% for f in d.feeds %}
+      <tr><td>{{ f.label }}</td><td>{{ every(f.every_minutes) }}</td><td>{{ f.last_ok|dt or 'never' }}</td>
+      <td>{% if f.failing %}<span class="pill bad">failing</span>{% elif f.behind %}<span class="pill behind">behind</span>{% else %}<span class="pill ok">current</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+</div>
+{% endblock %}

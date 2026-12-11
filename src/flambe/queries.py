@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import Select, and_, any_, func, literal, or_, select
 from sqlalchemy.orm import Session, joinedload
@@ -31,9 +32,12 @@ class FindingFilter:
     owner: str | None = None
     kev: bool | None = None
     min_priority: int | None = None  # 1 = P1 only, 2 = P1 and P2, ...
+    priority: int | None = None  # exactly this priority
     status: str | None = "open"
     type: str | None = None
     q: str | None = None
+    min_age_days: int | None = None  # open at least this many days (from first seen)
+    max_age_days: int | None = None
     limit: int = 200
     offset: int = 0
 
@@ -54,6 +58,8 @@ def findings_query(f: FindingFilter) -> Select:
         stmt = stmt.where(Finding.kev.is_(f.kev))
     if f.min_priority:
         stmt = stmt.where(Finding.priority <= f.min_priority)
+    if f.priority:
+        stmt = stmt.where(Finding.priority == f.priority)
     if f.status and f.status != "all":
         stmt = stmt.where(Finding.status == FindingStatus(f.status))
     if f.type:
@@ -63,6 +69,12 @@ def findings_query(f: FindingFilter) -> Select:
         stmt = stmt.where(
             or_(Finding.package_name.ilike(like), Finding.vulnerability_id.ilike(like), App.name.ilike(like))
         )
+    if f.min_age_days is not None or f.max_age_days is not None:
+        now = datetime.now(timezone.utc)
+        if f.min_age_days is not None:
+            stmt = stmt.where(Finding.first_seen <= now - timedelta(days=f.min_age_days))
+        if f.max_age_days is not None:
+            stmt = stmt.where(Finding.first_seen > now - timedelta(days=f.max_age_days + 1))
     return stmt.order_by(
         Finding.priority, Finding.kev.desc(), Finding.kev_due_date.nulls_last(), Finding.first_seen, Finding.id
     )

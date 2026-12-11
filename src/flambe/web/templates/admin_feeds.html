@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="head">
+  <h1>Feeds &amp; jobs</h1>
+  <p class="muted">The worker pulls OSV, KEV and EPSS on a schedule and re-matches every app once a day. Findings are only as current as these.</p>
+</div>
+{% if notice %}<p class="ok">{{ notice }}</p>{% endif %}
+<table class="grid">
+<thead><tr><th>Feed</th><th>Every</th><th>Last finished</th><th>Queued</th><th>State</th><th></th></tr></thead>
+<tbody>
+{% for f in feeds %}
+<tr>
+  <td>{{ f.label }}</td><td>{{ every(f.every_minutes) }}</td><td>{{ f.last_ok|dt or 'never' }}</td><td class="num">{{ f.queued }}</td>
+  <td>{% if f.failing %}<span class="pill bad">failing</span>{% if f.last_error %}<div class="small mono">{{ f.last_error }}</div>{% endif %}{% elif f.behind %}<span class="pill behind">behind</span>{% else %}<span class="pill ok">current</span>{% endif %}</td>
+  <td><form method="post" action="/admin/feeds/run" class="inline"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="kind" value="{{ f.kind }}"><button class="button secondary">Run now</button></form></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<p class="small muted">"Last finished" counts runs by the worker. A <code>flambe-admin sync</code> run by hand doesn't show here. "Behind" means no successful run in twice the interval.</p>
+
+<h2>Recent jobs</h2>
+<table class="grid">
+<thead><tr><th>#</th><th>Kind</th><th>Status</th><th>Tries</th><th>Queued</th><th>Finished</th><th>Last error</th></tr></thead>
+<tbody>
+{% for j in jobs %}
+<tr><td>{{ j.id }}</td><td>{{ j.kind }}{% if j.payload %} <span class="small mono muted">{{ j.payload|tojson }}</span>{% endif %}</td>
+<td>{% if j.status == 'failed' %}<span class="pill bad">failed</span>{% elif j.status == 'done' %}<span class="pill ok">done</span>{% else %}<span class="pill behind">{{ j.status }}</span>{% endif %}</td>
+<td class="num">{{ j.attempts }}</td><td>{{ j.created_at|dt }}</td><td>{{ j.finished_at|dt }}</td>
+<td class="small mono">{{ (j.last_error or '').strip().splitlines()[-1] if j.last_error else '' }}</td></tr>
+{% else %}
+<tr><td colspan="7" class="empty">No jobs yet. Is the worker running?</td></tr>
+{% endfor %}
+</tbody>
+</table>
+
+<h2>Feed bookkeeping</h2>
+<table class="grid">
+<thead><tr><th>Key</th><th>Value</th><th>Updated</th></tr></thead>
+<tbody>
+{% for s in states %}
+<tr><td class="mono">{{ s.key }}</td><td class="small mono">{{ s.value|tojson }}</td><td>{{ s.updated_at|dt }}</td></tr>
+{% else %}
+<tr><td colspan="3" class="empty">Nothing yet.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

@@ -95,7 +95,7 @@ def test_queue_app_search_and_triage(client, db, loaded, app_payroll, sbom_bytes
     _, secret = make_user(db, "ana", Role.analyst)
     sign_in(client, "ana", secret)
 
-    q = client.get("/")
+    q = client.get("/queue")
     assert "<title>(1 KEV) Flambe · Queue</title>" in q.text
     assert "log4j-core" in q.text and "Payroll API" in q.text
     assert "(1 KEV) Flambe · Apps" in client.get("/apps").text
@@ -115,7 +115,7 @@ def test_queue_app_search_and_triage(client, db, loaded, app_payroll, sbom_bytes
     assert r.status_code == 303
     db.refresh(f)
     assert f.status.value == "false_positive"
-    assert "<title>Flambe · Queue</title>" in client.get("/").text  # KEV count drops to zero, no "(0 KEV)"
+    assert "<title>Flambe · Queue</title>" in client.get("/queue").text  # KEV count drops to zero, no "(0 KEV)"
 
 
 def test_upload_through_ui(client, db, loaded, app_payroll, sbom_bytes):
@@ -214,3 +214,59 @@ def test_only_admins_add_apps(client, db):
     r = client.post("/apps", data={"csrf": _csrf(client.get("/account").text), "slug": "sneaky", "source": "github"})
     assert r.status_code == 403
     assert db.scalar(select(App).where(App.slug == "sneaky")) is None
+
+
+def test_dashboard_and_sidebar(client, db, loaded, app_payroll, sbom_bytes):
+    from flambe.ingest import ingest
+
+    ingest(db, app_payroll, sbom_bytes, uploaded_by="ci")
+    _, secret = make_user(db, "val", Role.viewer)
+    sign_in(client, "val", secret)
+    d = client.get("/")
+    assert d.status_code == 200
+    assert "<title>(1 KEV) Flambe · Dashboard</title>" in d.text
+    assert 'id="sidebar"' in d.text and 'href="/queue"' in d.text
+    assert "How long findings have been open" in d.text and "On CISA KEV" in d.text
+    assert "nav-admin" not in d.text  # viewers get no Admin group
+    # old bookmarked Queue links still land on the Queue
+    r = client.get("/?kev=1", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/queue?kev=1"
+    # the age cells link to a filtered Queue
+    q = client.get("/queue?priority=1&min_age=0&max_age=7")
+    assert q.status_code == 200 and "P1 only" in q.text
+    assert client.get("/queue?min_age=8").text.count('href="/findings/') == 0
+    assert client.get("/admin/users").status_code == 403
+
+
+def test_admin_pages(client, db, loaded, app_payroll, sbom_bytes):
+    from flambe.ingest import ingest
+    from flambe.models import Job, Setting
+
+    ingest(db, app_payroll, sbom_bytes, uploaded_by="ci")
+    _, secret = make_user(db, "root", Role.admin)
+    sign_in(client, "root", secret)
+    home = client.get("/")
+    assert 'id="nav-admin"' in home.text and "/admin/feeds" in home.text
+    for path, text in [("/admin/users", "root"), ("/admin/tokens", "API tokens"), ("/admin/feeds", "OSV advisories"),
+                       ("/admin/settings", "Priority settings"), ("/admin/audit", "signin.ok")]:
+        r = client.get(path)
+        assert r.status_code == 200 and text in r.text, path
+    csrf = _csrf(client.get("/admin/feeds").text)
+    r = client.post("/admin/feeds/run", data={"kind": "kev_sync", "csrf": csrf}, follow_redirects=False)
+    assert r.status_code == 303
+    assert db.scalars(select(Job).where(Job.kind == "kev_sync", Job.status == "queued")).first() is not None
+    assert client.post("/admin/feeds/run", data={"kind": "kev_sync", "csrf": "nope"}).status_code == 403
+    # thresholds: reason required, range checked, then saved and audited
+    page = client.post("/admin/settings", data={"csrf": csrf, "p1_epss_percentile": "95", "p2_cvss": "8",
+                                                 "p2_epss_percentile": "90", "reason": ""})
+    assert "Give a reason" in page.text
+    page = client.post("/admin/settings", data={"csrf": csrf, "p1_epss_percentile": "95", "p2_cvss": "11",
+                                                 "p2_epss_percentile": "90", "reason": "x"})
+    assert "between 0 and 10" in page.text
+    page = client.post("/admin/settings", data={"csrf": csrf, "p1_epss_percentile": "95", "p2_cvss": "8",
+                                                 "p2_epss_percentile": "90", "reason": "risk review"})
+    assert "Saved." in page.text
+    db.expire_all()
+    assert float(db.get(Setting, "p2_cvss").value) == 8.0
+    entry = db.scalars(select(AuditLog).where(AuditLog.action == "settings.thresholds")).one()
+    assert entry.detail["reason"] == "risk review" and entry.detail["changes"]["p2_cvss"]["new"] == 8.0

@@ -20,26 +20,27 @@ You do not need a security background to use Flambe. Terms are explained where t
 
 **Part 1: All Users**
 1. [Signing In](#1-signing-in)
-2. [The Queue](#2-the-queue)
-3. [Apps](#3-apps)
-4. [Reading a Finding](#4-reading-a-finding)
-5. [How Priority Is Set](#5-how-priority-is-set)
-6. [Search: Who Has It?](#6-search-who-has-it)
-7. [Exporting](#7-exporting)
-8. [Your Account](#8-your-account)
+2. [The Dashboard](#2-the-dashboard)
+3. [The Queue](#3-the-queue)
+4. [Apps](#4-apps)
+5. [Reading a Finding](#5-reading-a-finding)
+6. [How Priority Is Set](#6-how-priority-is-set)
+7. [Search: Who Has It?](#7-search-who-has-it)
+8. [Exporting](#8-exporting)
+9. [Your Account](#9-your-account)
 
 **Part 2: Developers, Sending SBOMs**
-9. [What Flambe Accepts](#9-what-flambe-accepts)
-10. [Uploading on the App Page](#10-uploading-on-the-app-page)
-11. [From a GitHub Pipeline](#11-from-a-github-pipeline)
-12. [The Command Line](#12-the-command-line)
-13. [Failing a Build on Priority](#13-failing-a-build-on-priority)
+10. [What Flambe Accepts](#10-what-flambe-accepts)
+11. [Uploading on the App Page](#11-uploading-on-the-app-page)
+12. [From a GitHub Pipeline](#12-from-a-github-pipeline)
+13. [The Command Line](#13-the-command-line)
+14. [Failing a Build on Priority](#14-failing-a-build-on-priority)
 
 **Part 3: Analysts, Working the Queue**
-14. [Accepting a Risk](#14-accepting-a-risk)
-15. [Marking a False Positive](#15-marking-a-false-positive)
-16. [Reopening and Notes](#16-reopening-and-notes)
-17. [What Flambe Closes on Its Own](#17-what-flambe-closes-on-its-own)
+15. [Accepting a Risk](#15-accepting-a-risk)
+16. [Marking a False Positive](#16-marking-a-false-positive)
+17. [Reopening and Notes](#17-reopening-and-notes)
+18. [What Flambe Closes on Its Own](#18-what-flambe-closes-on-its-own)
 
 [Glossary](#glossary)
 
@@ -55,7 +56,7 @@ Your administrator creates your account and gives you a temporary password, once
 
 **Every time after,** you sign in with your password and then a code from that app. A code works once; if you're too quick on the second try, wait for the next one.
 
-**Then change the temporary password** on [Your Account](#8-your-account). Flambe does not force it, but the temporary one was shown on someone else's screen.
+**Then change the temporary password** on [Your Account](#9-your-account). Flambe does not force it, but the temporary one was shown on someone else's screen.
 
 ### If something goes wrong
 
@@ -67,9 +68,36 @@ Your administrator creates your account and gives you a temporary password, once
 
 ---
 
-## 2. The Queue
+## 2. The Dashboard
 
-The Queue is the home page. It holds every open finding across every app, sorted by priority, then by the KEV due date, then by age. The tab title leads with the KEV count, such as `(3 KEV) Flambe · Queue`, so you can see it from another tab.
+The Dashboard is the home page. It answers three questions in one screen: what do we have, what needs attention, and how long have open findings waited. Every number on it links to the list behind it.
+
+**The tiles across the top:**
+
+| Tile | Shows |
+|---|---|
+| **Open findings** | Everything open, with the P1, P2 and P3 counts |
+| **On CISA KEV** | Open findings someone is already exploiting, and how many are past CISA's due date |
+| **Median age, open** | Half of open findings are older than this. The oldest is shown under it |
+| **Last 30 days** | New findings, and how many newer SBOMs or advisories closed |
+| **Accepted risk** | How many, how many are past their agreed expiry, and how many are now on KEV |
+| **Apps tracked** | How many, how many are stale, and any that never sent an SBOM |
+
+A tile with a pink edge has something in it that needs a person.
+
+**Needs attention** lists only what is true now and won't fix itself: KEV findings past CISA's due date, accepted risks that went onto KEV or past their expiry, a failing or late feed, stale apps, apps that never sent an SBOM, and apps whose SBOMs leave more than one package in ten unresolved. When the list is empty, it says so.
+
+**How long findings have been open** is a table of open findings by priority and age: 0–7 days, 8–30, 31–90, 91–180, and over 180. Darker cells hold more; the count is always printed. Choose a number to open the Queue filtered to exactly those findings.
+
+**Open findings, last 12 weeks** is the open count at the end of each week, rebuilt from every finding's history. Hover a point for the week and the count, or open **Show as a table**. A line that only climbs means findings arrive faster than owners fix them.
+
+The rest of the page: **On CISA KEV** (soonest due first), **Longest open** (the ten oldest open P1–P3), **By app** (worst first), **Recent SBOMs**, and **Feeds**, which shows when the worker last pulled each source. Findings are only as current as the feeds.
+
+---
+
+## 3. The Queue
+
+The Queue holds every open finding across every app, sorted by priority, then by the KEV due date, then by age. The tab title leads with the KEV count, such as `(3 KEV) Flambe · Queue`, so you can see it from another tab.
 
 A **finding** is one vulnerability in one package in one app. If two apps carry the same vulnerable library, that is two findings, because two teams have to fix it.
 
@@ -84,11 +112,11 @@ A **finding** is one vulnerability in one package in one app. If two apps carry 
 | **KEV only** | Only findings on CISA's Known Exploited Vulnerabilities list |
 | **Text** | Matches package names, advisory ids and app names |
 
-Choose **Filter** to apply them. **CSV** downloads what the filters show. **Previous** and **Next** page through long lists.
+Choose **Filter** to apply them. When you arrive from a Dashboard cell, a note above the filters says which priority and age you're looking at; **Clear** removes it. **CSV** downloads what the filters show. **Previous** and **Next** page through long lists.
 
 ---
 
-## 3. Apps
+## 4. Apps
 
 **Apps** lists every application Flambe tracks.
 
@@ -108,11 +136,11 @@ A stale app is not a clean app. It means we don't know. Uploading the same SBOM 
 
 Choose an app to see its open and accepted findings, and **SBOM versions**: every SBOM it has ever sent, with the date, the package count, what changed from the one before, the tool that made it, and who uploaded it. **Download** returns the original file exactly as received. Flambe never overwrites an SBOM.
 
-The header shows the source, the criticality (1 to 4) and whether the app is internet-facing. Internet-facing changes priority (see [§5](#5-how-priority-is-set)). Criticality is recorded for the owners' benefit; it does not change priority today.
+The header shows the source, the criticality (1 to 4) and whether the app is internet-facing. Internet-facing changes priority (see [§6](#6-how-priority-is-set)). Criticality is recorded for the owners' benefit; it does not change priority today.
 
 ---
 
-## 4. Reading a Finding
+## 5. Reading a Finding
 
 Choose a finding anywhere in Flambe to open it.
 
@@ -129,7 +157,7 @@ Choose a finding anywhere in Flambe to open it.
 
 ---
 
-## 5. How Priority Is Set
+## 6. How Priority Is Set
 
 Every finding is scored the moment its SBOM arrives, and scored again whenever KEV, EPSS or the advisory changes. Nobody sets priority by hand. The rules are kept short on purpose, so anyone can explain a ranking to an app owner in one breath.
 
@@ -152,7 +180,7 @@ A priority can change without anyone touching the finding. A KEV listing makes i
 
 ---
 
-## 6. Search: Who Has It?
+## 7. Search: Who Has It?
 
 This is the "new CVE just dropped" screen. Type a package name, a purl, a CVE id or a GHSA id in the box at the top of any page, or on **Search**.
 
@@ -162,13 +190,13 @@ If nothing comes back, Flambe says "No app's current SBOM carries a match." That
 
 ---
 
-## 7. Exporting
+## 8. Exporting
 
 **CSV** on the Queue and on Search downloads what you see, with your filters applied. Open CSV files from Flambe in a spreadsheet with care: package names and advisory text come from outside sources, and a cell that starts with `=`, `+`, `-` or `@` can run as a formula. If your spreadsheet asks whether to enable content or update links, say no.
 
 ---
 
-## 8. Your Account
+## 9. Your Account
 
 **Your account** (top right) changes your password. Passwords must be at least 14 characters. A long phrase is easier to remember than a short jumble, and harder to guess.
 
@@ -176,9 +204,9 @@ If nothing comes back, Flambe says "No app's current SBOM carries a match." That
 
 # Part 2: Developers, Sending SBOMs
 
-A Developer can do everything a Viewer can, plus upload SBOMs for the apps an admin has attached them to. Pipelines use an app token instead of a person's account; see [§11](#11-from-a-github-pipeline).
+A Developer can do everything a Viewer can, plus upload SBOMs for the apps an admin has attached them to. Pipelines use an app token instead of a person's account; see [§12](#12-from-a-github-pipeline).
 
-## 9. What Flambe Accepts
+## 10. What Flambe Accepts
 
 - **SPDX 2.2 or 2.3** in JSON
 - **SPDX 3.0** in JSON-LD (the `@graph` form), including what Microsoft `sbom-tool` produces
@@ -192,11 +220,11 @@ The app itself, named at the top of the SBOM, is not counted as one of its own d
 
 **Sending the same file twice is fine.** Flambe records the check-in and stores nothing new.
 
-## 10. Uploading on the App Page
+## 11. Uploading on the App Page
 
 Open the app, choose the file under **Upload SPDX 2.2, 2.3 or 3.0 JSON**, and choose **Upload**. Findings appear as soon as the upload finishes, with one exception. The first SBOM from a new ecosystem, say the first Go app, makes the worker load Go's advisories first. Those findings show up a few minutes later.
 
-## 11. From a GitHub Pipeline
+## 12. From a GitHub Pipeline
 
 For apps built on GitHub, an admin gives the repository a per-app token, and a workflow sends the dependency graph to Flambe on every merge to `main` and once a week, so quiet repositories don't go stale. The workflow is `deploy/github-action-sbom.yml` in Flambe's repository. Copy it into the app's repository as `.github/workflows/flambe-sbom.yml`, then:
 
@@ -208,7 +236,7 @@ The runner has to be able to reach Flambe. On our own network, that usually mean
 
 An app token can upload SBOMs for that one app and do nothing else. If it leaks, the damage is a false SBOM for one app, and the admin revokes it.
 
-## 12. The Command Line
+## 13. The Command Line
 
 The `flambe` command talks to the same API the web pages use. Install it from Flambe's repository (`pip install ./`), then set two environment variables:
 
@@ -228,7 +256,7 @@ export FLAMBE_TOKEN=flb_...        # a personal token, or an app's ingest token
 
 Add `--json` to any command for the raw API response. The API is documented at `/api/docs` on the Flambe server.
 
-## 13. Failing a Build on Priority
+## 14. Failing a Build on Priority
 
 ```sh
 flambe ingest --app payroll sbom.spdx.json --fail-on P1
@@ -253,25 +281,25 @@ Accepted risks and false positives do not count against the gate. Only open find
 
 Analysts can do everything above for every app, and change a finding's status. Every action needs a reason, lands in the finding's **History**, and goes in the audit log with your name. Nothing is deleted.
 
-## 14. Accepting a Risk
+## 15. Accepting a Risk
 
 Use **Accept risk** when the owner can't fix it yet and the business has agreed to carry it. Give a **Reason**, the agreement and who made it, and an **Until** date in the future. The finding leaves the open Queue and shows under the app's accepted findings.
 
-**Know this before you rely on the date.** In this release Flambe records the expiry but does not act on it. An accepted risk stays accepted past its date, and it stays accepted if the flaw later lands on KEV. Until that is fixed, filter the Queue on **Status: risk accepted** once a week and reopen anything past its date or now on KEV. This is tracked as a known issue (H3 in the code review).
+**Know this before you rely on the date.** In this release Flambe records the expiry but does not act on it. An accepted risk stays accepted past its date, and it stays accepted if the flaw later lands on KEV. Until that is fixed, the Dashboard counts accepted risks past their date or now on KEV under **Needs attention**. Review those weekly and reopen what no longer holds. This is tracked as a known issue (H3 in the code review).
 
-## 15. Marking a False Positive
+## 16. Marking a False Positive
 
 Use **Mark false positive** when the finding is wrong: the vulnerable code isn't in the build, the SBOM misnamed the package, or the advisory's version range is wrong. Say which in the **Reason**, specifically enough that someone reading it next year agrees.
 
 "Not exploitable in our setup" is not a false positive. The library is vulnerable; we've decided to carry it. That is an accepted risk, with an expiry date.
 
-## 16. Reopening and Notes
+## 17. Reopening and Notes
 
 **Reopen** puts an accepted risk or false positive back in the Queue. A reason is optional but worth giving.
 
 **Add a note** records something without changing the status: the owner's ticket number, a call with the vendor, a workaround in place.
 
-## 17. What Flambe Closes on Its Own
+## 18. What Flambe Closes on Its Own
 
 You can't close a finding by hand. Flambe closes it, with a reason, when the data shows the problem is gone:
 

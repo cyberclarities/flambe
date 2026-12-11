@@ -10,7 +10,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .. import __version__
-from . import api, ui
+from . import admin_ui, api, ui
 
 STATIC = Path(__file__).parent / "static"
 
@@ -72,6 +72,7 @@ def create_app() -> FastAPI:
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     app.include_router(api.router)
     app.include_router(ui.router)
+    app.include_router(admin_ui.router)
     return app
 
 

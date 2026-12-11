@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="head">
+  <h1>Priority settings</h1>
+  <p class="muted">The three thresholds behind P1 and P2. KEV always makes P1 and isn't a setting. A change re-ranks every open and accepted finding at once, so the owners will see it; the reason goes in the audit log.</p>
+</div>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% if notice %}<p class="ok">{{ notice }}</p>{% endif %}
+<form method="post" action="/admin/settings" class="card">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <table class="grid">
+  <thead><tr><th>Rule</th><th>Value</th><th>Default</th><th>Last changed</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr>
+    <td><label for="{{ r.key }}">{{ r.label }}</label></td>
+    <td>{% if r.kind == 'percent' %}<input id="{{ r.key }}" name="{{ r.key }}" value="{{ '%g'|format(r.value * 100) }}" size="5" inputmode="decimal"> %{% else %}<input id="{{ r.key }}" name="{{ r.key }}" value="{{ '%g'|format(r.value) }}" size="5" inputmode="decimal">{% endif %}</td>
+    <td>{% if r.kind == 'percent' %}{{ '%g'|format(r.default * 100) }}%{% else %}{{ '%g'|format(r.default) }}{% endif %}</td>
+    <td>{{ r.updated|dt or 'default' }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+  </table>
+  <label>Reason for the change <input name="reason" size="60" placeholder="Agreed at the 12 Dec risk review: P2 floor to 8.0"></label>
+  <button>Save and re-rank</button>
+</form>
+{% endblock %}

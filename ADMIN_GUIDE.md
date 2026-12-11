@@ -224,6 +224,20 @@ There is no delete. Accounts are disabled, so their history in the audit log sti
 
 `create-user --break-glass` marks the one local admin that stays enabled when Entra ID sign-in arrives in a later phase. Mark one, keep its password in the vault, and test it twice a year.
 
+### 4.4 The Admin menu
+
+Admins see a collapsible **Admin** group in the left-hand menu. Each browser remembers whether it was left open or closed.
+
+| Page | Shows | Can change |
+|---|---|---|
+| **Users** | Every account: role, MFA, active, locked, last sign-in, which apps a developer can upload for | Nothing. Shows the `flambe-admin` command for each common change |
+| **API tokens** | Every token: prefix, kind, owner or app, scopes, expiry, last use. Flags tokens expiring within 30 days | Nothing. Shows the commands |
+| **Feeds & jobs** | When each feed last finished, failures with their last error line, recent jobs, feed bookkeeping | **Run now** queues a feed for the worker |
+| **Priority settings** | The three thresholds, their defaults, and when each last changed | The thresholds ([§8](#8-tuning-priority)) |
+| **Audit log** | Every entry, newest first, filterable by action, person, target or address | Nothing |
+
+Accounts and tokens stay on the command line on purpose. A stolen browser session should not be able to make itself an admin or mint a token. Run now and threshold changes are admin-only, need the page's form token, and are audited (`feed.run_requested`, `settings.thresholds`).
+
 ---
 
 ## 5. Apps
@@ -272,7 +286,7 @@ docker compose exec web flambe-admin revoke-token 3fa9c2e1
 
 The token prints once; Flambe keeps only a hash. `list-tokens` shows each token's prefix (the eight characters after `flb_`), kind, state, owner, name and expiry. Revoke by that prefix.
 
-Hand an ingest token to the app's owners through the vault, not chat or email. They store it as the `FLAMBE_TOKEN` repository secret ([User Guide §11](USER_GUIDE.md#11-from-a-github-pipeline)). Put the expiry on someone's calendar; a pipeline with an expired token fails loudly, but only when it runs.
+Hand an ingest token to the app's owners through the vault, not chat or email. They store it as the `FLAMBE_TOKEN` repository secret ([User Guide §12](USER_GUIDE.md#12-from-a-github-pipeline)). Put the expiry on someone's calendar; a pipeline with an expired token fails loudly, but only when it runs.
 
 ---
 
@@ -292,6 +306,8 @@ The first SBOM from a new ecosystem makes the worker load that ecosystem's advis
 CVSS needs no feed. Flambe computes it from the vector in each OSV advisory.
 
 ### 7.2 Running a feed now
+
+**Admin > Feeds & jobs > Run now** queues a pull for the worker. From the command line, these run in the foreground and print the result:
 
 ```bash
 docker compose exec worker flambe-admin sync all
@@ -330,7 +346,7 @@ The EPSS file is served through a redirect. Run `curl -sIL https://epss.empirica
 
 ## 8. Tuning Priority
 
-The rules are in the [User Guide §5](USER_GUIDE.md#5-how-priority-is-set). The three thresholds live in the database, so they can change without a release:
+The rules are in the [User Guide §6](USER_GUIDE.md#6-how-priority-is-set). The three thresholds live in the database, so they can change without a release:
 
 | Key | Default | Rule |
 |---|---|---|
@@ -338,14 +354,18 @@ The rules are in the [User Guide §5](USER_GUIDE.md#5-how-priority-is-set). The 
 | `p2_cvss` | `7.0` | P2 when CVSS reaches this and a fix exists |
 | `p2_epss_percentile` | `0.90` | P2 when EPSS percentile reaches this, on any app |
 
+Change them on **Admin > Priority settings**. Percentiles are entered as percentages. A reason is required. Saving re-ranks every open and accepted finding at once, reports how many changed priority, and writes the old values, new values and reason to the audit log as `settings.thresholds`.
+
+A threshold change moves findings in and out of P1 and P2 across every app at once, and the owners will ask. The reason you give is the answer they'll get.
+
+Without the web UI, the same change from the command line (not audited):
+
 ```bash
 docker compose exec postgres psql -U flambe_owner -d flambe -c \
   "INSERT INTO setting (key, value, updated_at) VALUES ('p2_cvss', '8.0', now())
    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()"
 docker compose exec worker flambe-admin rescore
 ```
-
-Write down why. A threshold change moves findings in and out of P1 and P2 across every app at once, and the owners will ask. There is no screen for this yet, and the change does not land in Flambe's audit log, so record it in the team's change log.
 
 ---
 
@@ -385,6 +405,8 @@ Backups land in `backups/`. Each holds password hashes, MFA secrets and the full
 ---
 
 ## 11. The Audit Log
+
+**Admin > Audit log** shows it in the browser, filterable by action, person, target or address. From the command line:
 
 Every sign-in, every write and every call by a service token lands in `audit_log`: when, who, what, which object, from which address, and the detail.
 
@@ -438,11 +460,11 @@ These came out of the code review and are not fixed yet. Each changes what you c
 | # | Limitation | What it means for you |
 |---|---|---|
 | H2 | A correct password resets the failed-sign-in count, including failed MFA codes | The five-try lockout limits password guessing, not code guessing by someone who has the password. Watch the audit log for repeated MFA failures |
-| H3 | An accepted risk's expiry date is recorded but not enforced, and a KEV listing doesn't reopen it | Review **Status: risk accepted** weekly and reopen anything past its date or now on KEV |
+| H3 | An accepted risk's expiry date is recorded but not enforced, and a KEV listing doesn't reopen it | The Dashboard lists accepted risks past their date or now on KEV under **Needs attention**. Review them weekly and reopen what no longer holds |
 | H4 | An OSV sync past its record limit can skip advisories, and the sync watermark uses wall-clock time | Run `flambe-admin sync osv --ecosystem <name>` for each ecosystem monthly until fixed |
 | M2 | The web and worker roles can update and delete `audit_log` rows | The audit log is trustworthy against the app's users, not against someone who owns the web container. Ship it off the host if it has to stand up in a dispute |
-| M5 | CSV exports don't neutralize cells that begin with `=`, `+`, `-` or `@` | Tell users to open exports with care ([User Guide §7](USER_GUIDE.md#7-exporting)) |
-| M6 | A worker killed mid-job leaves that job marked running | Check the `job` table after a crash ([§12](#12-checking-health-and-troubleshooting)) |
+| M5 | CSV exports don't neutralize cells that begin with `=`, `+`, `-` or `@` | Tell users to open exports with care ([User Guide §8](USER_GUIDE.md#8-exporting)) |
+| M6 | A worker killed mid-job leaves that job marked running | **Admin > Feeds & jobs** shows it; so does the `job` table ([§12](#12-checking-health-and-troubleshooting)) |
 | M7 | Resetting a password does not end that user's existing sessions | After a suspected compromise, reset the password, then end their sessions in psql: `DELETE FROM web_session WHERE user_id = (SELECT id FROM user_account WHERE username = '<name>')`. Disabling alone is not enough: sessions only pause while disabled and resume if the account is re-enabled before they expire |
 
 ---

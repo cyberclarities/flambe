@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .. import audit, queries, triage
+from .. import __version__, audit, dashboard, queries, triage
 from ..auth import passwords, sessions, totp
 from ..auth.providers import SignInError, get_provider
 from ..config import get_settings
@@ -252,16 +252,55 @@ def _int(v: str | None) -> int | None:
         return None
 
 
+def _every(minutes: int) -> str:
+    if minutes % 1440 == 0:
+        d = minutes // 1440
+        return "daily" if d == 1 else f"every {d} days"
+    if minutes % 60 == 0:
+        h = minutes // 60
+        return "hourly" if h == 1 else f"every {h} hours"
+    return f"every {minutes} min"
+
+
+def _heat(n: int) -> int:
+    """Shade step for the age table: 0 for none, then 1..5 on a rough log scale."""
+    if n <= 0:
+        return 0
+    for step, top in enumerate((2, 5, 15, 40), start=1):
+        if n <= top:
+            return step
+    return 5
+
+
+TEMPLATES.env.globals["every"] = _every
+TEMPLATES.env.globals["heat"] = _heat
+TEMPLATES.env.globals["version"] = __version__
+
+
 @router.get("/")
+def dashboard_page(request: Request, p: Principal = Depends(web_user), db: Session = Depends(get_db)):
+    # The Queue used to live here; keep old filtered links working.
+    if request.query_params:
+        return RedirectResponse(f"/queue?{request.url.query}", status_code=303)
+    d = dashboard.build(db)
+    return render(request, "dashboard.html", {
+        "title": tab_title("Dashboard", count=d.kev_open), "d": d, "bands": dashboard.AGE_BANDS,
+        "t": dashboard.trend_svg_points(d.trend), "now": datetime.now(timezone.utc),
+    }, p=p)
+
+
+@router.get("/queue")
 def queue(request: Request, app: str | None = None, owner: str | None = None, kev: str | None = None,
-          min_priority: str | None = None, status: str = "open", q: str | None = None, page: int = 1,
+          min_priority: str | None = None, priority: str | None = None, status: str = "open",
+          q: str | None = None, min_age: str | None = None, max_age: str | None = None, page: int = 1,
           p: Principal = Depends(web_user), db: Session = Depends(get_db)):
     if status not in ("open", "risk_accepted", "false_positive", "closed", "all"):
         status = "open"
     per = 100
     page = max(page, 1)
     f = queries.FindingFilter(app=app or None, owner=owner or None, kev=True if kev == "1" else None,
-                              min_priority=_int(min_priority), status=status, q=q or None,
+                              min_priority=_int(min_priority), priority=_int(priority), status=status,
+                              q=q or None, min_age_days=_int(min_age), max_age_days=_int(max_age),
                               limit=per, offset=(page - 1) * per)
     rows, total = queries.list_findings(db, f)
     kev_count = queries.kev_open_count(db)

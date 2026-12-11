@@ -5,7 +5,13 @@
   <h1>Queue</h1>
   <p class="muted">{{ total }} finding{{ '' if total == 1 else 's' }}{% if kev_count %}, <strong>{{ kev_count }} on CISA KEV</strong>{% endif %}. Sorted by priority, then KEV due date, then age.</p>
 </div>
-<form class="filters" method="get" action="/">
+{% if f.priority or f.min_age_days is not none or f.max_age_days is not none %}
+<p class="warn">Also filtered to {% if f.priority %}P{{ f.priority }} only{% endif %}{% if f.priority and (f.min_age_days is not none or f.max_age_days is not none) %}, {% endif %}{% if f.min_age_days is not none or f.max_age_days is not none %}open {% if f.max_age_days is none %}more than {{ f.min_age_days - 1 }} days{% else %}{{ f.min_age_days or 0 }}–{{ f.max_age_days }} days{% endif %}{% endif %}, from the Dashboard. <a href="/queue">Clear</a></p>
+{% endif %}
+<form class="filters" method="get" action="/queue">
+  {% if f.priority %}<input type="hidden" name="priority" value="{{ f.priority }}">{% endif %}
+  {% if f.min_age_days is not none %}<input type="hidden" name="min_age" value="{{ f.min_age_days }}">{% endif %}
+  {% if f.max_age_days is not none %}<input type="hidden" name="max_age" value="{{ f.max_age_days }}">{% endif %}
   <label>App <select name="app"><option value="">All apps</option>{% for a in apps %}<option value="{{ a.slug }}" {% if f.app == a.slug %}selected{% endif %}>{{ a.name }}</option>{% endfor %}</select></label>
   <label>Owner <input name="owner" value="{{ f.owner or '' }}" size="12"></label>
   <label>Priority <select name="min_priority">

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="head">
+  <h1>Users</h1>
+  <p class="muted">{{ users|length }} account{{ 's' if users|length != 1 }}. Accounts are created and changed with <code>flambe-admin</code> on the server, so a stolen browser session can't make itself an admin. The commands are in the Administrator Guide, §3–4.</p>
+</div>
+<table class="grid">
+<thead><tr><th>Username</th><th>Name</th><th>Role</th><th>MFA</th><th>State</th><th>Last sign-in</th><th>Developer on</th></tr></thead>
+<tbody>
+{% for u in users %}
+<tr>
+  <td><strong>{{ u.username }}</strong>{% if u.is_break_glass %} <span class="tag" title="Stays enabled when SSO turns local accounts off">break-glass</span>{% endif %}</td>
+  <td>{{ u.display_name or '' }}{% if u.email %}<div class="small muted">{{ u.email }}</div>{% endif %}</td>
+  <td>{{ u.role.value }}</td>
+  <td>{% if u.totp_enrolled %}<span class="pill ok">enrolled</span>{% else %}<span class="pill behind">at next sign-in</span>{% endif %}</td>
+  <td>{% if not u.is_active %}<span class="pill bad">disabled</span>{% elif u.locked_until and u.locked_until > now %}<span class="pill bad">locked</span> <span class="small muted">until {{ u.locked_until|dt }}</span>{% else %}<span class="pill ok">active</span>{% endif %}
+      {% if u.failed_logins %}<div class="small muted">{{ u.failed_logins }} recent failure{{ 's' if u.failed_logins != 1 }}</div>{% endif %}</td>
+  <td>{{ u.last_login_at|dt or 'never' }}</td>
+  <td class="small">{% for a in u.apps %}<a href="/apps/{{ a.slug }}">{{ a.slug }}</a>{{ ', ' if not loop.last }}{% endfor %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<h2>Common changes</h2>
+<table class="grid">
+<thead><tr><th>To</th><th>Run on the server, in the Flambe folder</th></tr></thead>
+<tbody>
+<tr><td>Add a person</td><td class="mono">docker compose exec web flambe-admin create-user NAME --role viewer --email E</td></tr>
+<tr><td>Change a role</td><td class="mono">docker compose exec web flambe-admin set-role NAME analyst</td></tr>
+<tr><td>Lost password</td><td class="mono">docker compose exec web flambe-admin reset-password NAME</td></tr>
+<tr><td>Lost authenticator</td><td class="mono">docker compose exec web flambe-admin reset-mfa NAME</td></tr>
+<tr><td>Unlock</td><td class="mono">docker compose exec web flambe-admin unlock NAME</td></tr>
+<tr><td>Someone left</td><td class="mono">docker compose exec web flambe-admin disable-user NAME</td></tr>
+<tr><td>Let a developer upload for an app</td><td class="mono">docker compose exec web flambe-admin add-developer SLUG NAME</td></tr>
+</tbody>
+</table>
+{% endblock %}

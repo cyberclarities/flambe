@@ -122,11 +122,13 @@ The described root package (the app or image itself) is not treated as a depende
 
 | Screen | Answers |
 |---|---|
-| **Queue** (home) | Every open finding across all apps, sorted by priority, KEV due date, then age. Filter by app, owner, priority, status, KEV, or text. Export CSV. |
+| **Dashboard** (home) | What we track, what needs attention (KEV past due, expired or KEV-listed accepted risks, stale apps, failing feeds), how long open findings have waited by priority, the 12-week open trend, and feed health. Every number links to the list behind it. |
+| **Queue** | Every open finding across all apps, sorted by priority, KEV due date, then age. Filter by app, owner, priority, status, KEV, text, or age. Export CSV. |
 | **Apps** | Every app with open, KEV and worst-priority counts, and how old its SBOM is. Admins add apps here, with an optional first SBOM. |
 | **App** | One app's open and accepted findings, every SBOM version it has sent with the change from the one before, upload, and the original file for download. |
 | **Finding** | Why it ranks where it does, the fix version, KEV status, history, and analyst actions. |
 | **Search** | Package name, purl, CVE or GHSA id: which apps carry it right now. This is the "new CVE just dropped" screen. |
+| **Admin** (admins only) | A collapsible group in the left menu: Users, API tokens, Feeds & jobs (with Run now), Priority settings (audited), and the Audit log. Accounts and tokens are still created on the command line. |
 
 Analysts can accept a risk (reason and expiry date required), mark a false positive (reason required), reopen, or add a note. Every action goes in the finding's history and the audit log. Findings are never deleted; Flambe closes them itself, with a reason, when a new SBOM shows the fix (`fixed_in_new_sbom`), the package disappears (`package_removed`), or the advisory is withdrawn (`advisory_withdrawn`). OSV often publishes one flaw under two ids, such as a GHSA and a PYSEC record that alias each other; Flambe folds those into one finding, preferring the GHSA id, so the queue counts flaws, not records. If a fix is rolled back in a later SBOM, the same finding reopens.
 

@@ -1,0 +1,38 @@
+# ─── Secrets ──────────────────────────────────────────────────────────────────
+# Never commit real environment files. .env.example is the tracked template.
+.env
+.env.*
+!.env.example
+
+# One-time credentials printed by flambe-admin. Copy them somewhere safe, then
+# delete the file.
+FIRST-SIGN-IN.txt
+
+# ─── Python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# ─── Database backups ─────────────────────────────────────────────────────────
+# Written by update.sh. They hold findings, users and audit history.
+backups/
+*.sql
+*.sql.gz
+
+# ─── Internal review notes ───────────────────────────────────────────────────
+# Findings documents describe unpatched issues.
+CODE_REVIEW.md
+
+# ─── Editor / OS ──────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
