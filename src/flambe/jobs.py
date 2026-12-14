@@ -10,6 +10,11 @@ from sqlalchemy.orm import Session
 
 from .models import Job, Schedule
 
+# Job kinds that another service runs. The worker never claims these.
+#   db_backup: the backup service (deploy/backup/flambe-backup.sh), which has
+#   the database owner's credentials and the ./backup mount that the worker lacks.
+EXTERNAL_KINDS = ("db_backup",)
+
 
 def now() -> datetime:
     return datetime.now(timezone.utc)
@@ -39,13 +44,15 @@ def claim(session: Session) -> Job | None:
             WHERE id = (
                 SELECT id FROM job
                 WHERE status = 'queued' AND run_after <= now()
+                  AND kind <> ALL(:external)
                 ORDER BY run_after, id
                 FOR UPDATE SKIP LOCKED
                 LIMIT 1
             )
             RETURNING id
             """
-        )
+        ),
+        {"external": list(EXTERNAL_KINDS)},
     ).first()
     session.commit()
     if row is None:

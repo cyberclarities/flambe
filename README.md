@@ -4,7 +4,7 @@ Flambe reads the SBOMs for our applications and tells us which ones carry a vuln
 
 This is **Phase 1** of the design: SPDX ingest by API, CLI and web upload, per-app SBOM versioning, OSV and CISA KEV matching, automatic priority from KEV, EPSS and CVSS on every upload, the Queue, App and Package search screens, and local accounts with required MFA. Phases 2 through 4 (NVD scores for advisories with no CVSS vector, SolarWinds Service Desk email, the Skerry risks API, outdated-version checks, Entra ID SSO) are listed at the end with what's already in place for them.
 
-**Guides:** [User Guide](USER_GUIDE.md) for everyone who signs in · [Administrator Guide](ADMIN_GUIDE.md) for whoever runs it · [UPDATING.md](UPDATING.md) · [SBOM.md](SBOM.md)
+**Guides:** [User Guide](docs/USER_GUIDE.md) for everyone who signs in · [Administrator Guide](docs/ADMIN_GUIDE.md) for whoever runs it · [UPDATING.md](docs/UPDATING.md) · [SBOM.md](docs/SBOM.md)
 
 ## How it fits together
 
@@ -80,7 +80,7 @@ Keep `FLAMBE_COOKIE_SECURE=true` anywhere but a laptop. Session cookies are `Sec
 
 ### Updating
 
-`./update.sh` backs up the database, pulls, rebuilds on a fresh base image and checks that Flambe came back. [UPDATING.md](UPDATING.md) covers it, and the one-time move from 0.1.x, where the database service was called `db` and Stile's config lived in this repo.
+`./scripts/update.sh` backs up the database, pulls, rebuilds on a fresh base image and checks that Flambe came back. [UPDATING.md](docs/UPDATING.md) covers it, and the one-time move from 0.1.x, where the database service was called `db` and Stile's config lived in this repo.
 
 ### Outbound traffic
 

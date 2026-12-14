@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block main %}
+<div class="head">
+  <h1>Backups</h1>
+  <p class="muted">The backup service dumps the whole database to <code>backup/</code> on the server every night at {{ '%02d' % hour }}:00 UTC, and whenever an admin asks here. Each file holds findings, the audit log, password hashes and MFA secrets, so they stay on the server: this page starts backups and shows how they went, but never hands a file to the browser.</p>
+</div>
+{% if notice %}<p class="ok">{{ notice }}</p>{% endif %}
+{% for w in warnings %}<p class="warn">{{ w }}</p>{% endfor %}
+<form method="post" action="/admin/backups/run" class="inline">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="button"{% if pending %} disabled title="A backup is already queued or running."{% endif %}>Back up now</button>
+</form>
+<p class="small muted">Last good backup: {{ last_ok|dt or 'none yet' }}. Nightly backups older than {{ keep_days }} days are pruned. Manual backups, and the ones <code>scripts/update.sh</code> takes before an update, are kept until someone deletes them. Restoring is a server task: <code>docs/UPDATING.md</code>, "Backups".</p>
+
+<h2>Recent backups</h2>
+<table class="grid">
+<thead><tr><th>#</th><th>Started by</th><th>Status</th><th>Queued</th><th>Finished</th><th>File</th><th class="num">Size</th></tr></thead>
+<tbody>
+{% for j in jobs %}
+<tr>
+  <td>{{ j.id }}</td>
+  <td>{% if j.payload.trigger == 'nightly' %}nightly schedule{% else %}{{ j.payload.by or 'manual' }}{% endif %}</td>
+  <td>{% if j.status == 'failed' %}<span class="pill bad">failed</span>{% elif j.status == 'done' %}<span class="pill ok">done</span>{% else %}<span class="pill behind">{{ j.status }}</span>{% endif %}
+      {% if j.status == 'failed' and j.last_error %}<div class="small mono">{{ j.last_error }}</div>{% endif %}</td>
+  <td>{{ j.created_at|dt }}</td><td>{{ j.finished_at|dt }}</td>
+  <td class="small mono">{{ j.payload.file or '' }}</td><td class="num">{{ size(j.payload.bytes) }}</td>
+</tr>
+{% else %}
+<tr><td colspan="7" class="empty">No backups yet. The first nightly one runs at {{ '%02d' % hour }}:00 UTC, or start one above.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endblock %}

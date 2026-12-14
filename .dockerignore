@@ -25,6 +25,7 @@ build
 dist
 
 # ─── Local data ───────────────────────────────────────────────────────────────
+backup
 backups
 *.sql
 *.sql.gz
@@ -32,6 +33,7 @@ backups
 
 # ─── Docs / notes ─────────────────────────────────────────────────────────────
 # README.md stays: pyproject.toml names it as the package readme.
+docs
 *.md
 !README.md
 

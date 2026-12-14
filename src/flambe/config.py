@@ -45,6 +45,11 @@ class Settings(BaseSettings):
     full_rematch_minutes: int = 1440
     worker_poll_seconds: float = 5.0
 
+    # Backups. The backup service reads these from .env; web shows them on
+    # Admin > Backups so the page says what the service is doing.
+    backup_hour: int = 2
+    backup_keep_days: int = 14
+
 
 @lru_cache
 def get_settings() -> Settings:

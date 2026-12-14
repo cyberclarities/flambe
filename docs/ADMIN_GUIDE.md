@@ -394,13 +394,13 @@ The data lives in the `flambe_pgdata` volume. `docker compose down` keeps it. `d
 ## 10. Updates and Backups
 
 ```bash
-./update.sh --check    # what would change
-./update.sh            # back up, update, rebuild, verify
+./scripts/update.sh --check    # what would change
+./scripts/update.sh            # back up, update, rebuild, verify
 ```
 
 [UPDATING.md](UPDATING.md) covers every step, what to do when the script stops, restoring a backup, and the one-time move from 0.1.x. Run it monthly even with nothing new: it pulls fresh `postgres` and `caddy` images and rebuilds on the current Python base, which is how those layers get their security fixes.
 
-Backups land in `backups/`. Each holds password hashes, MFA secrets and the full audit log. Treat them like the database.
+Backups land in `backup/`: one before every update, one every night from the `backup` service, and one whenever an admin clicks **Back up now** on **Admin > Backups**. That button is admin-only, CSRF-checked and audited as `backup.requested`; it queues the job and the backup service does the work, so the web container never holds a dump. Each file holds password hashes, MFA secrets and the full audit log. Treat them like the database. Schedule, retention and restore are in [UPDATING.md §6](UPDATING.md#6-backups).
 
 ---
 

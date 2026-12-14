@@ -270,3 +270,35 @@ def test_admin_pages(client, db, loaded, app_payroll, sbom_bytes):
     assert float(db.get(Setting, "p2_cvss").value) == 8.0
     entry = db.scalars(select(AuditLog).where(AuditLog.action == "settings.thresholds")).one()
     assert entry.detail["reason"] == "risk review" and entry.detail["changes"]["p2_cvss"]["new"] == 8.0
+
+
+def test_backups_page(client, db):
+    """Admins queue a backup; it is audited, CSRF-checked and not handed to the worker."""
+    from flambe import jobs
+    from flambe.models import Job
+
+    _, secret = make_user(db, "val2", Role.viewer)
+    sign_in(client, "val2", secret)
+    assert client.get("/admin/backups").status_code == 403
+    client.cookies.clear()
+
+    _, secret = make_user(db, "root2", Role.admin)
+    sign_in(client, "root2", secret)
+    page = client.get("/admin/backups")
+    assert page.status_code == 200 and "Back up now" in page.text and "No backup has finished yet" in page.text
+    assert "/admin/backups" in client.get("/").text
+    csrf = _csrf(page.text)
+    assert client.post("/admin/backups/run", data={"csrf": "nope"}).status_code == 403
+    r = client.post("/admin/backups/run", data={"csrf": csrf}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/admin/backups?queued=1"
+    job = db.scalars(select(Job).where(Job.kind == "db_backup")).one()
+    assert job.status == "queued" and job.payload == {"trigger": "manual", "by": "root2"}
+    assert db.scalars(select(AuditLog).where(AuditLog.action == "backup.requested")).one().actor == "user:root2"
+    assert jobs.claim(db) is None  # the backup service runs it, never the worker
+    # the button is off while one is pending; a finished one shows its file
+    assert "disabled" in client.get("/admin/backups").text
+    job.status, job.finished_at = "done", jobs.now()
+    job.payload = {**job.payload, "file": "flambe-v0.2.0-20261214T020000Z-manual-1.sql.gz", "bytes": 2_500_000}
+    db.commit()
+    page = client.get("/admin/backups")
+    assert "-manual-1.sql.gz" in page.text and "2.4 MB" in page.text and "No backup has finished" not in page.text

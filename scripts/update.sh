@@ -4,9 +4,9 @@
 #
 # Run it on the server, from the Flambe folder:
 #
-#     ./update.sh            check, back up, update, rebuild, verify
-#     ./update.sh --check    show what would change; changes nothing
-#     ./update.sh --yes      same as the first, without the confirmation prompt
+#     ./scripts/update.sh            check, back up, update, rebuild, verify
+#     ./scripts/update.sh --check    show what would change; changes nothing
+#     ./scripts/update.sh --yes      same as the first, without the confirmation prompt
 #
 # What it does, in order. It stops at the first problem and says why.
 #
@@ -18,7 +18,7 @@
 #      sure the incoming code knows it. If it does not, it stops before anything
 #      is changed, because the migrate service would fail and web and worker
 #      would never start.
-#   4. Backup. A compressed pg_dump of the database into backups/, readable by
+#   4. Backup. A compressed pg_dump of the database into backup/, readable by
 #      this user only. The update does not continue without it.
 #   5. Update. git pull (fast-forward only), fresh base images, rebuild. The
 #      migrate service applies any new migrations before web and worker start.
@@ -38,7 +38,7 @@
 set -Eeuo pipefail
 
 BRANCH="main"
-BACKUP_DIR="backups"
+BACKUP_DIR="backup"
 MIGRATIONS="src/flambe/migrations/versions"
 HEALTH_WAIT_SECONDS="${FLAMBE_HEALTH_WAIT:-180}"
 
@@ -82,7 +82,7 @@ on_error() {
     printf '   docker compose up -d --build\n' >&2
     if [ -n "$BACKUP_FILE" ]; then
       printf '\nThe database backup taken before the update is:\n   %s\n' "$BACKUP_FILE" >&2
-      printf 'Restore it only if the database itself is damaged (UPDATING.md, "Going back").\n' >&2
+      printf 'Restore it only if the database itself is damaged (docs/UPDATING.md, "Going back").\n' >&2
     fi
     printf 'Afterwards, return to main with: git checkout %s\n' "$BRANCH" >&2
   fi
@@ -100,7 +100,8 @@ psql_value() {
 # ── 1. Preflight ─────────────────────────────────────────────────────────────
 step "Preflight"
 
-cd "$(dirname "$0")"
+# The script lives in scripts/; everything below runs from the repo root.
+cd "$(dirname "$0")/.."
 [ -f docker-compose.yml ] && [ -f VERSION ] && [ -d "$MIGRATIONS" ] \
   || stop "This does not look like the Flambe folder." "Run it from the folder that holds docker-compose.yml."
 [ -f .env ] || stop "No .env file here." "Flambe's settings live in .env; copy .env.example and fill it in first."

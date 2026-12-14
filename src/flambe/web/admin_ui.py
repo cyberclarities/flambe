@@ -1,7 +1,8 @@
 """Admin pages behind the sidebar's Admin group. Mostly read-only: accounts and tokens
 are still created and changed with `flambe-admin`, so a stolen browser session can't
 mint a token or an admin. The two writes here, running a feed now and changing a
-priority threshold, are admin-only, CSRF-checked and audited."""
+priority threshold, are admin-only, CSRF-checked and audited. So is "Back up now",
+which only queues a job: the backup service runs pg_dump, and web never sees the files."""
 
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
 from .. import audit, dashboard, jobs, matching, ranking
+from ..config import get_settings
 from ..db import get_db
 from ..models import ApiToken, AuditLog, FeedState, Job, Setting, User
 from .deps import Principal, check_csrf, client_ip
@@ -80,6 +82,58 @@ def feeds_run(request: Request, kind: str = Form(...), csrf: str = Form(""),
     audit.record(db, p.actor, "feed.run_requested", kind, client_ip(request))
     db.commit()
     return RedirectResponse("/admin/feeds?queued=" + kind, 303)
+
+
+BACKUP_STALL = timedelta(minutes=2)
+BACKUP_OVERDUE = timedelta(hours=36)
+
+
+def _size(n: int | None) -> str:
+    if not n:
+        return ""
+    for unit in ("bytes", "KB", "MB", "GB"):
+        if n < 1024 or unit == "GB":
+            return f"{n:,.0f} {unit}" if unit == "bytes" else f"{n:,.1f} {unit}"
+        n /= 1024
+    return ""
+
+
+@router.get("/backups")
+def backups(request: Request, p: Principal = Depends(web_user), db: Session = Depends(get_db),
+            queued: str | None = None):
+    if (r := _admin_only(request, p)):
+        return r
+    now = datetime.now(timezone.utc)
+    rows = list(db.scalars(select(Job).where(Job.kind == "db_backup").order_by(Job.id.desc()).limit(50)))
+    last_ok = db.scalar(select(func.max(Job.finished_at)).where(Job.kind == "db_backup", Job.status == "done"))
+    stalled = any(j.status == "queued" and j.created_at and now - j.created_at > BACKUP_STALL for j in rows)
+    pending = any(j.status in ("queued", "running") for j in rows)
+    warnings = []
+    if stalled:
+        warnings.append("A backup has been queued for more than two minutes. Is the backup service running? "
+                        "On the server: docker compose ps backup, then docker compose logs backup.")
+    if last_ok is None:
+        warnings.append("No backup has finished yet.")
+    elif now - last_ok > BACKUP_OVERDUE:
+        warnings.append(f"The last good backup finished {last_ok:%Y-%m-%d %H:%M} UTC, more than 36 hours ago.")
+    st = get_settings()
+    return render(request, "admin_backups.html", {
+        "title": tab_title("Backups"), "jobs": rows, "last_ok": last_ok, "pending": pending,
+        "warnings": warnings, "size": _size, "hour": st.backup_hour, "keep_days": st.backup_keep_days,
+        "notice": "Backup queued. It usually finishes within a minute; reload to see it." if queued else None,
+    }, p=p)
+
+
+@router.post("/backups/run")
+def backups_run(request: Request, csrf: str = Form(""), p: Principal = Depends(web_user),
+                db: Session = Depends(get_db)):
+    check_csrf(request, p, csrf)
+    if (r := _admin_only(request, p)):
+        return r
+    job = jobs.enqueue(db, "db_backup", {"trigger": "manual", "by": p.user.username if p.user else p.actor})
+    audit.record(db, p.actor, "backup.requested", f"job {job.id}", client_ip(request))
+    db.commit()
+    return RedirectResponse("/admin/backups?queued=1", 303)
 
 
 @router.get("/settings")

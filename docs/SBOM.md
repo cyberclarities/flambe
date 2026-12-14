@@ -176,7 +176,7 @@ Four carry obligations beyond attribution, and none is triggered today. psycopg,
 
 | # | Gap | Close it with |
 |---|---|---|
-| 1 | `postgres:16-alpine` and `caddy:2.11-alpine` are floating tags. Digests and exact versions were not recorded, because Docker Hub rate-limited the environment that built this. A server is only as current as its last pull. | On the server: `docker compose images` and `docker image inspect postgres:16-alpine --format '{{index .RepoDigests 0}}'`. `update.sh` pulls fresh images every run. |
+| 1 | `postgres:16-alpine` and `caddy:2.11-alpine` are floating tags. Digests and exact versions were not recorded, because Docker Hub rate-limited the environment that built this. A server is only as current as its last pull. | On the server: `docker compose images` and `docker image inspect postgres:16-alpine --format '{{index .RepoDigests 0}}'`. `scripts/update.sh` pulls fresh images every run. |
 | 2 | No image scan. pip-audit covers the Python layer, not Alpine. | `docker scout cves flambe:local` or `trivy image flambe:local` on the build host. |
 | 3 | `requirements.lock` pins versions but not hashes. pip-audit warns about this, and Cairn's SBOM makes the same recommendation. | `uv pip compile --generate-hashes`, installed with `--require-hashes`. Do it for Cairn, Skerry, Fettle and Flambe together. |
 | 4 | `.github/workflows/test.yml` was in the original tree but is missing from the current checkout on the build host, along with the old `.gitignore`, `.dockerignore` and `.env.example`. The three dotfiles have been replaced; the workflow has not. | Restore it from the original source before the first push. |

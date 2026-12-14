@@ -1,7 +1,7 @@
 # Updating Flambe
 
 This is the operator's guide to keeping a Flambe server current. Updating is one command,
-`./update.sh`, run on the server from the Flambe folder. The rest of this document covers the
+`./scripts/update.sh`, run on the server from the Flambe folder. The rest of this document covers the
 first run, what the script does, what to do when it stops, and how to go back.
 
 ---
@@ -42,15 +42,15 @@ git pull
 docker compose up -d --remove-orphans --build
 ```
 
-From then on, `./update.sh` does the rest.
+From then on, `./scripts/update.sh` does the rest.
 
 ---
 
 ## 3. A routine update
 
 ```bash
-./update.sh --check    # what would change; changes nothing
-./update.sh            # back up, update, rebuild, verify
+./scripts/update.sh --check    # what would change; changes nothing
+./scripts/update.sh            # back up, update, rebuild, verify
 ```
 
 The script works in six steps and stops at the first problem, saying why:
@@ -58,7 +58,7 @@ The script works in six steps and stops at the first problem, saying why:
 1. **Preflight.** Branch is `main`, no local edits, Docker and the database are running.
 2. **What is available.** The version you have, the version on GitHub, and the commits between.
 3. **Migration check.** The database's schema revision must be one the incoming code knows.
-4. **Backup.** A compressed copy of the whole database into `backups/`. No backup, no update.
+4. **Backup.** A compressed copy of the whole database into `backup/`. No backup, no update.
 5. **Update.** Pull the code, pull a fresh `postgres` image (and `caddy`, when Flambe runs its own
    Caddy), rebuild on the current Python base image, start it. The `migrate` service applies
    database migrations before web and worker start.
@@ -74,11 +74,11 @@ line with `crontab -e` as the Flambe user:
 
 ```
 PATH=/usr/local/bin:/usr/bin:/bin
-0 3 1 * * cd /path/to/flambe && ./update.sh --yes >> backups/update.log 2>&1
+0 3 1 * * cd /path/to/flambe && ./scripts/update.sh --yes >> backup/update.log 2>&1
 ```
 
 `--yes` skips the confirmation prompt, which a scheduled run cannot answer. Read
-`backups/update.log` after each run; a stop is recorded there with its reason.
+`backup/update.log` after each run; a stop is recorded there with its reason.
 
 ---
 
@@ -124,17 +124,42 @@ backup the script took (§6).
 
 ## 6. Backups
 
-Every run writes one compressed backup to `backups/`, named for the version it was taken from:
+Every file in `backup/` is a compressed `pg_dump` of the whole database, named for the version
+it was taken from. Three things write them:
 
 ```
-backups/flambe-v0.2.0-20261211T213558Z-4812.sql.gz
+backup/flambe-v0.2.0-20261211T213558Z-4812.sql.gz          scripts/update.sh, before an update
+backup/flambe-v0.2.0-20261214T020004Z-nightly-118.sql.gz   the backup service, every night
+backup/flambe-v0.2.0-20261214T153310Z-manual-121.sql.gz    an admin's "Back up now"
 ```
+
+The `backup` service in `docker-compose.yml` takes the nightly and manual ones. It runs on the
+`postgres` image, sits on the backend network only, and connects as the owner, the same as
+`scripts/update.sh`. The web container never runs `pg_dump`: **Admin > Backups** only queues a
+job, which the backup service picks up within seconds and records with the file name and size.
+The page never offers a file for download. Settings, all in `.env`:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `FLAMBE_BACKUP_HOUR` | `2` | Hour of the nightly backup, UTC |
+| `FLAMBE_BACKUP_KEEP_DAYS` | `14` | Nightly backups older than this are deleted |
+| `FLAMBE_BACKUP_UID` / `_GID` | `1000` | The host account that owns `backup/` (`id` shows it) |
+
+If the service can't write to `backup/`, it marks waiting backups failed with that reason and
+stops; `docker compose logs backup` says the same. The usual cause is a UID mismatch. Fix it
+with `chown <uid>:<gid> backup` or set the two UID settings, then `docker compose up -d backup`.
 
 - Readable by the Flambe user only. Each one is a complete copy of the findings, audit log and
   account data, including password hashes and MFA secrets. Treat it that way.
 - Never committed to git (`.gitignore`) and never copied into the image (`.dockerignore`).
-- **Never deleted automatically.** Check the space with `du -sh backups` and prune on the same
-  schedule as any other copy of this data.
+- **Only nightly backups are deleted automatically**, after `FLAMBE_BACKUP_KEEP_DAYS`. Manual
+  and pre-update backups stay until you delete them. Check the space with `du -sh backup` and
+  prune on the same schedule as any other copy of this data.
+- **On the server, not off it.** A backup on the same disk as the database survives a bad
+  update, not a dead disk. Copy `backup/` somewhere else on a schedule of your own.
+- **Older servers:** runs before the repo reorganization wrote to `backups/`. That folder is
+  still ignored by git and Docker, but the script no longer looks there. Move its files with
+  `mv backups/* backup/` once, so every copy of this data sits in one place.
 
 ### Restoring one
 
@@ -143,14 +168,14 @@ the schema matches.
 
 ```bash
 # 1. Stop everything that connects to the database.
-docker compose stop web worker
+docker compose stop web worker backup
 
 # 2. Recreate the database, owned by flambe_owner as on a fresh install.
 docker compose exec -T postgres sh -c \
   'dropdb -U "$POSTGRES_USER" "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
 
 # 3. Load the backup.
-gzip -dc backups/<file>.sql.gz | docker compose exec -T postgres sh -c \
+gzip -dc backup/<file>.sql.gz | docker compose exec -T postgres sh -c \
   'psql -v ON_ERROR_STOP=1 -q -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > /dev/null
 
 # 4. Put back the database-level grants that a new database does not carry.
@@ -171,5 +196,5 @@ roles lose their table grants. The roles script puts both right and is safe to r
 cat VERSION
 docker compose ps
 docker compose exec postgres psql -U flambe_owner -d flambe -tAc 'SELECT version_num FROM alembic_version'
-ls -lt backups | head
+ls -lt backup | head
 ```

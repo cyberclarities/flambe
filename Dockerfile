@@ -39,7 +39,7 @@ RUN addgroup -g 10001 -S flambe \
 COPY --from=build /install /usr/local
 
 WORKDIR /app
-# update.sh reads this from the running container to report what is deployed.
+# scripts/update.sh reads this from the running container to report what is deployed.
 COPY VERSION ./
 
 

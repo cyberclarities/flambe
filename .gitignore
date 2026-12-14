@@ -20,7 +20,12 @@ dist/
 .ruff_cache/
 
 # ─── Database backups ─────────────────────────────────────────────────────────
-# Written by update.sh. They hold findings, users and audit history.
+# Written by scripts/update.sh. They hold findings, users and audit history.
+# The folder itself is tracked (.gitkeep), so a checkout creates it owned by
+# the account that runs Flambe, not by root when Docker first mounts it.
+backup/*
+!backup/.gitkeep
+# Where runs before the folder reorganization wrote them. Keep ignored until moved.
 backups/
 *.sql
 *.sql.gz

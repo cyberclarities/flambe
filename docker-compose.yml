@@ -15,7 +15,7 @@
 ##     docker compose up --build -d
 ##     docker compose exec web flambe-admin create-user <you> --role admin
 ##
-## Updating: ./update.sh (see UPDATING.md).
+## Updating: ./scripts/update.sh (see docs/UPDATING.md).
 ##
 ## UPGRADING FROM 0.1.x: the database service is now called "postgres" instead
 ## of "db", and the web container no longer publishes a port on the host (the
@@ -162,8 +162,45 @@ services:
       - backend
       - egress
 
+  # Nightly and on-demand database backups into ./backup (deploy/backup/flambe-backup.sh).
+  # Runs on the postgres image so pg_dump matches the server. Connects as the
+  # owner, like scripts/update.sh does, and sits on the backend network only: no
+  # route out, and nothing reaches it. The web container never runs pg_dump; an
+  # admin's "Back up now" only queues a job that this service picks up.
+  backup:
+    image: postgres:16-alpine
+    container_name: flambe_backup
+    restart: unless-stopped
+    # Files land owned by the host account that runs Flambe. Set these in .env
+    # if that account is not 1000:1000 (check with `id`).
+    user: "${FLAMBE_BACKUP_UID:-1000}:${FLAMBE_BACKUP_GID:-1000}"
+    entrypoint: ["sh", "/flambe/flambe-backup.sh"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: flambe
+      PGUSER: flambe_owner
+      PGPASSWORD: ${FLAMBE_OWNER_DB_PASSWORD}
+      FLAMBE_BACKUP_HOUR: ${FLAMBE_BACKUP_HOUR:-2}
+      FLAMBE_BACKUP_KEEP_DAYS: ${FLAMBE_BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backup:/backup
+      - ./deploy/backup/flambe-backup.sh:/flambe/flambe-backup.sh:ro
+      - ./VERSION:/flambe/VERSION:ro
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    networks:
+      - backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
 networks:
-  # Postgres has no route in or out except to migrate, web and worker.
+  # Postgres has no route in or out except to migrate, web, worker
+  # and backup.
   backend:
     name: flambe_backend
     internal: true

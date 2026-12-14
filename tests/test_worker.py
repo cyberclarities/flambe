@@ -63,3 +63,13 @@ def test_unknown_and_failing_jobs(db, monkeypatch):
     worker.run_once(db)
     j = db.scalar(select(Job).where(Job.kind == "kev_sync"))
     assert j.status == "queued" and "feed down" in j.last_error
+
+
+def test_worker_skips_backup_jobs(db):
+    backup = jobs.enqueue(db, "db_backup", {"trigger": "manual", "by": "root"})
+    other = jobs.enqueue(db, "noop")
+    db.commit()
+    got = jobs.claim(db)
+    assert got.id == other.id and jobs.claim(db) is None
+    db.refresh(backup)
+    assert backup.status == "queued"
